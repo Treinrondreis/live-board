@@ -20,6 +20,8 @@ import {handleDailyReportSource} from './daily-report-source.mjs';
 import {handleReisschemas} from './reisschemas.mjs';
 import {configurePunctuality,backfillPunctuality} from './punctuality.mjs';
 import {floraRegister} from './flora-register.mjs';
+import {createTravellersService,createTravellersHandler} from './reizigers-data.mjs';
+import {travellerMeasurements} from './reizigers-store.mjs';
 import {startReisschemaControls,handleReisschemaReceipt} from './reisschema-runtime.mjs';
 import {handleReishuis} from './reishuis.mjs';
 import {handleExpedia} from './expedia.mjs';
@@ -1066,6 +1068,7 @@ async function startNdov(){
 }
 
 const pageRoutes={
+  '/reizigers':'/reizigers.html','/reizigers/':'/reizigers.html',
   '/treinrapport':'/train-report.html','/treinrapport/':'/train-report.html',
   '/embed':'/embed/noorwegen.html','/embed/':'/embed/noorwegen.html',
   '/dagverslagen':'/day-reports.html','/dagverslagen/':'/day-reports.html',
@@ -1094,10 +1097,23 @@ const handleTreinreiziger=createTreinreizigerHandler({stations:[...new Map(appSt
  const page=s.page;return internationalPayload(page,Object.hasOwn(oebbStations,page)?oebbPayload(page):Object.hasOwn(swedishStations,page)?swedishPayload(page):Object.hasOwn(frenchStations,page)?frenchPayload(page):Object.hasOwn(spanishStations,page)?null:Object.hasOwn(rfiStations,page)?italianEmbedPayload(page):Object.hasOwn(swissStations,page)?swissPayload(page):Object.hasOwn(norwegianStations,page)?norwegianPayload(page):Object.hasOwn(belgianStations,page)?belgianPayload(page):stationPagePayload(page));
 }});
 
+function travellerLiveRows(){
+ const rows=[];
+ const add=(trains,source,at)=>{for(const r of trains||[]){rows.push({...r,source,station:typeof r.observedAt==='string'?r.observedAt:r.station,observedAt:Number(r.messageTimestamp||r._observedAt)||Date.parse(at)||0});}};
+ add([...ndovRows.values()],'NDOV',ndovState.lastMessageAt);
+ add(Object.values(collectorState.byStation).flat(),'DB',collectorState.lastScanAt);
+ const sources=[[swissStations,swissPayload,swissState,'OJP'],[belgianStations,belgianPayload,belgiumState,'NMBS'],[oebbStations,oebbPayload,oebbState,'OEBB'],[frenchStations,frenchPayload,franceState,'SNCF'],[rfiStations,rfiPayload,rfiState,'ViaggiaTreno'],[spanishStations,p=>internationalPayload(p,null),internationalState.RENFE,'RENFE']];
+ for(const [stations,payload,state,source] of sources)for(const id of Object.keys(stations)){const p=payload(id);if(!p)continue;const at=state?.stations?.[id]?.lastSuccessAt||state?.lastRealtimeAt||state?.lastSuccessAt||p.lastScanAt;add([...(p.departures?.all||[]),...(p.arrivals?.all||[]),...(p.trains||[])],source,at);}
+ return rows;
+}
+const handleTravellers=createTravellersHandler(createTravellersService({measurements:travellerMeasurements,liveRows:travellerLiveRows}));
+
 const server=http.createServer(async(req,res)=>{
   enableCompression(req,res);
   try{
     const url=new URL(req.url,`http://${req.headers.host}`);
+    if(await handleTravellers(req,res,url))return;
+    if(['/reizigers','/reizigers/','/reizigers.html'].includes(url.pathname)){res.setHeader('X-Robots-Tag','noindex, nofollow, noarchive');res.setHeader('Cache-Control','no-store');}
     if(url.pathname.startsWith('/api/views/'))res.embedQuery=url.searchParams;
     if(await rinkelIncoming.receive(req,res,url))return;
     if(await handleReishuis(req,res,url))return;

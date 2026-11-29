@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><title>Onze reizigers · Treinrondreis</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/reizigers.css"></head>
+<body><main class="app"><section class="screen db-screen active travellers">
+<header class="db-topbar"><div class="brand"><div class="logo-fallback">TREINRONDREIS.NL</div><div class="brand-text"><div class="brand-name">Treinrondreis</div><div class="title">Onze reizigers vandaag</div></div></div><div class="clockbox"><div class="clock" id="clock">--:--</div><div class="date" id="date"></div></div></header>
+<section class="db-columns db-row" aria-hidden="true"><div>Tijd</div><div>Trein / boeking</div><div>Van</div><div>Naar</div><div>Status</div></section>
+<section class="db-rows" id="rows" aria-label="Reizigerstrajecten"><div class="empty">Ritten en actuele metingen ophalen…</div></section>
+<footer class="db-footer"><div class="footer-status"><span id="source-status">Boekingsselectie laden…</span><button id="coverage" type="button" hidden></button></div><div class="controls"><label><input type="checkbox" id="backups"> Ook reserve</label><button type="button" id="previous" aria-label="Vorige pagina">‹</button><span id="page">1 / 1</span><button type="button" id="next" aria-label="Volgende pagina">›</button></div></footer>
+</section></main>
+<dialog id="coverage-dialog"><h1>Dekking boekingen</h1><div id="coverage-list"></div><button type="button" id="close-coverage">Sluiten</button></dialog>
+<script type="module" src="/reizigers.js"></script></body></html>
