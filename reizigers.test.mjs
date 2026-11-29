@@ -27,6 +27,9 @@ test('stale forecast is explicit; realized arrival remains a realized measuremen
  const old=event('Beta Hbf','arrival','12:00',{observedAt:at('10:00')});assert.equal(matchLeg(leg,[old],at('12:30')).state,'stale');
  assert.equal(matchLeg(leg,[{...old,actual:at('12:05')}],at('12:30')).measurement.actualAt,at('12:05'));
 });
+test('departure measurement at the customer alighting station is a labelled stop fallback, never an arrival',()=>{
+ const e=event('Beta Hbf','departure','12:02',{observedAt:at('12:00'),route:[]});const row=matchLeg(leg,[e],at('12:01'));assert.equal(row.measurement.scope,'nearby');assert.equal(row.measurement.mode,'departure');assert.equal(row.arrival,null);
+});
 test('overnight arrivals match their real arrival date, not the next nightly departure',()=>{
  const night={...leg,train_number:'NJ 9999',departure_time:'21:00',arrival_date:'2030-06-11',arrival_time:'09:00'};
  const e=event('Beta Hbf','arrival','09:00',{category:'NJ',planned:at('09:00','2030-06-11'),expected:at('09:10','2030-06-11'),observedAt:at('08:50','2030-06-11')});
@@ -54,7 +57,7 @@ test('static realtime identity is mapped by trip ID and operating number, never 
  assert.deepEqual(trainIdentity('RE 7 (4752 / 1752)').numbers,['4752','1752']);assert.deepEqual(trainIdentity('RE15 90288').numbers,['90288']);
 });
 test('one unavailable live source does not hide selected bookings; failures never expose upstream details',async()=>{
- const service=createTravellersService({clock:()=>at('11:59'),register:{summary:async()=>({available:true,legs:[leg]})},bookings:async()=>[{index:900001,status:'verwerkt',dateDeparture:day,dateReturn:day}],measurements:async()=>{throw Error('private error');},gtfs:{read:async()=>{throw Error('private error');}},liveRows:()=>[event('Beta Hbf')]});
- const r=await service.read();assert.equal(r.rows.length,1);assert.equal(r.sources.gtfs,'unavailable');assert(!JSON.stringify(r).includes('private error'));
+ const service=createTravellersService({clock:()=>at('11:59'),register:{summary:async()=>({available:true,legs:[{...leg,booking_key:'PRIVATE CUSTOMER ROUTE'}]})},bookings:async()=>[{index:900001,status:'verwerkt',dateDeparture:day,dateReturn:day}],measurements:async()=>{throw Error('private error');},gtfs:{read:async()=>{throw Error('private error');}},liveRows:()=>[event('Beta Hbf')]});
+ const r=await service.read();assert.equal(r.rows.length,1);assert.equal(r.sources.gtfs,'unavailable');assert(!JSON.stringify(r).includes('private error'));assert(!JSON.stringify(r).includes('PRIVATE CUSTOMER ROUTE'));assert.equal(r.rows[0].routeLabel,'Route 1');
  const h=createTravellersHandler({read:async()=>{throw Error('token=never-echo');}});let body,code;await h({method:'GET'},{writeHead:s=>code=s,end:s=>body=s},new URL('https://example.test/api/reizigers'));assert.equal(code,503);assert(!body.includes('token'));
 });

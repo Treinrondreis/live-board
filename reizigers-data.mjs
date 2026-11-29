@@ -54,7 +54,8 @@ export function matchLeg(leg,input,now=Date.now()){
  // A nearby stop is allowed only on an ordered route that includes both
 // customer endpoints, within this exact leg's dated time window. No nearest
 // station by geography, cross-country number collision or adjacent day's run.
- const nearby=events.filter(e=>begin!==null&&end!==null&&routeCovers(leg,e)&&fresh(e,now)&&e.planned>=begin-30*60000&&e.planned<=end+30*60000&&e.planned<=now+15*60000).sort((a,b)=>Math.abs(a.planned-now)-Math.abs(b.planned-now)||b.observedAt-a.observedAt)[0]||null;
+ const oppositeEndpoint=e=>{const mode=e.mode==='arrival'?'departure':'arrival';return endpointMatches(leg,{...e,mode},mode);};
+ const nearby=events.filter(e=>begin!==null&&end!==null&&(routeCovers(leg,e)||oppositeEndpoint(e))&&fresh(e,now)&&e.planned>=begin-30*60000&&e.planned<=end+30*60000&&e.planned<=now+15*60000).sort((a,b)=>Math.abs((a.actual||a.expected||a.planned)-now)-Math.abs((b.actual||b.expected||b.planned)-now)||b.observedAt-a.observedAt)[0]||null;
  const future=begin>now;
  const preferred=future?[departure,arrival]:[arrival,departure];
  const direct=preferred.find(e=>e&&fresh(e,now)&&(e.mode!=='departure'||future||begin>=now-15*60000));
@@ -62,7 +63,7 @@ export function matchLeg(leg,input,now=Date.now()){
  const scope=selected===nearby&&!direct?'nearby':'endpoint';
  const measurement=publicMeasurement(selected,now,scope);
  if(measurement&&selected?.mode==='departure'&&!future&&begin<now-15*60000&&scope==='endpoint')measurement.stale=true;
- return {id:createHash('sha256').update(leg.leg_id+'|'+leg.version_id).digest('hex').slice(0,24),bookingNumbers:[leg.dossier],bookingKey:leg.booking_key||'',train:leg.train_number,transport:leg.transport_type||'train',role:leg.role||'primary',from:leg.from_station,to:leg.to_station,departureDate:leg.travel_date,arrivalDate:leg.arrival_date||leg.travel_date,departureTime:leg.departure_time||null,arrivalTime:leg.arrival_time||null,departure:publicMeasurement(departure,now,'endpoint'),arrival:publicMeasurement(arrival,now,'endpoint'),measurement,state:!measurement?'unknown':measurement.stale?'stale':measurement.cancelled?'cancelled':measurement.delay===null?'unknown':measurement.delay===0?'on-time':'delay'};
+ return {id:createHash('sha256').update(leg.leg_id+'|'+leg.version_id).digest('hex').slice(0,24),bookingNumbers:[leg.dossier],train:leg.train_number,transport:leg.transport_type||'train',role:leg.role||'primary',from:leg.from_station,to:leg.to_station,departureDate:leg.travel_date,arrivalDate:leg.arrival_date||leg.travel_date,departureTime:leg.departure_time||null,arrivalTime:leg.arrival_time||null,departure:publicMeasurement(departure,now,'endpoint'),arrival:publicMeasurement(arrival,now,'endpoint'),measurement,state:!measurement?'unknown':measurement.stale?'stale':measurement.cancelled?'cancelled':measurement.delay===null?'unknown':measurement.delay===0?'on-time':'delay'};
 }
 export async function fetchBookingIndex({fetcher=fetch,config=sanityConfig()}={}){
  if(!config.token||!/^[a-z0-9]+$/.test(config.project)||!/^[-a-z0-9]+$/.test(config.dataset))throw Error('Booking source unavailable');
@@ -92,7 +93,10 @@ export function createTravellersService({register=floraRegister,bookings=fetchBo
   if(selected.length>2000)throw Error('Ritselectie te groot; geen gedeeltelijk bord getoond.');
   const [stored,rt]=await Promise.allSettled([measurements(selected,now),gtfs.read(selected)]);
   const current=liveRows(now),evidence=[...current,...(stored.status==='fulfilled'?stored.value:[]),...(rt.status==='fulfilled'?rt.value.rows:[])].map(normalizeMeasurement).filter(Boolean);
-  const rows=selected.map(l=>matchLeg(l,evidence,now));
+  const groups=new Map();for(const l of selected){if(!groups.has(l.dossier))groups.set(l.dossier,[...new Set(selected.filter(x=>x.dossier===l.dossier).map(x=>x.booking_key).filter(Boolean))].sort());}
+  // Booking keys can contain personal free text. Keep distinct routes without
+  // publishing those keys, names or the original internal identifiers.
+  const rows=selected.map(l=>({...matchLeg(l,evidence,now),routeLabel:l.booking_key?'Route '+(groups.get(l.dossier).indexOf(l.booking_key)+1):''}));
   return {date:today,updatedAt:new Date(now).toISOString(),rows,coverage,completeBookingSelection:true,registerAvailable:true,sources:{stored:stored.status==='fulfilled'?'ready':'unavailable',gtfs:rt.status==='fulfilled'?rt.value.status:'unavailable',gtfsTimestamp:rt.status==='fulfilled'?rt.value.timestamp||null:null,live:[...new Set(current.map(r=>r.source))]},missingCoverage:coverage.filter(c=>c.coverage!=='expected-complete')};
  }
  return {async read(){if(cache&&clock()<expires)return cache;if(!pending)pending=build().then(value=>{cache=value;expires=clock()+30000;return value;}).finally(()=>pending=null);return pending;}};
