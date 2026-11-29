@@ -1,0 +1,28 @@
+.travellers{grid-template-rows:12vh 5.5vh 1fr 6vh}
+.travellers .db-rows{display:grid;grid-template-rows:repeat(8,minmax(0,1fr))}
+.travellers .db-train-row{height:auto;min-height:0;grid-template-columns:17% 14% 28% 29% 12%;align-items:center}
+.travellers .db-time{display:block}
+.travellers .db-time-current,.travellers .db-time-planned{display:inline-block}
+.travellers .db-scanpoint{display:block;font-size:clamp(11px,1vw,24px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25;margin-top:5px}
+.travellers .measurement{grid-column:3 / span 3;grid-row:2;font-size:clamp(11px,.8vw,20px);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-bottom:4px}
+.travellers .db-train-row{grid-template-rows:minmax(0,1fr) auto}
+.travellers .db-cell{grid-row:1}
+.travellers .db-from,.travellers .db-to{font-size:2.5vw}
+.travellers .booking-number{display:block;font-size:clamp(12px,1.2vw,28px);font-weight:700;margin-top:5px;line-height:1.15}
+.travellers .db-status.unknown,.travellers .db-status.stale{color:var(--muted);font-size:clamp(16px,1.5vw,34px)}
+.travellers .db-status.on-time{color:var(--green)}
+.travellers .db-status.delay{color:var(--red)}
+.travellers .db-status.delay::before{display:none}
+.travellers .db-train-row.cancelled{background:var(--red);color:white}
+.travellers .cancelled .db-time,.travellers .cancelled .measurement,.travellers .cancelled .db-scanpoint{color:white}
+.travellers .db-footer{gap:12px;font-size:clamp(11px,.9vw,21px)}
+.travellers .footer-status{min-width:0;flex-wrap:wrap}
+.travellers .controls{display:flex;align-items:center;gap:12px;white-space:nowrap}
+.travellers button,dialog button{font:inherit;color:var(--navy);background:transparent;border:1px solid var(--line);border-radius:3px;padding:5px 10px;min-width:30px;cursor:pointer}
+.travellers button:disabled{opacity:.4;cursor:default}
+.travellers label{display:flex;gap:5px;align-items:center;cursor:pointer}
+.travellers #coverage{color:#8b3d00;font-weight:700}
+.travellers .empty{grid-row:1 / -1;display:grid;place-items:center;text-align:center;padding:24px;font-size:clamp(18px,2vw,40px)}
+dialog{font-family:'Open Sans',Arial,sans-serif;color:var(--navy);background:var(--sky);max-width:min(620px,92vw);border:1px solid var(--navy);padding:24px}
+dialog::backdrop{background:#0008}dialog h1{font:700 22px Montserrat,'Open Sans',sans-serif;margin-top:0}
+@media(max-width:700px){.travellers{grid-template-rows:14vh 5vh 1fr 10vh}.travellers .logo-fallback{display:none}.travellers .title{font-size:23px}.travellers .brand-name{font-size:11px}.travellers .clock{font-size:35px}.travellers .db-row,.travellers .db-train-row{grid-template-columns:18% 19% 24% 25% 14%;padding-left:12px;padding-right:12px}.travellers .db-cell{font-size:clamp(16px,2.9vw,23px)}.travellers .db-time{font-size:clamp(20px,3.4vw,29px)}.travellers .db-from,.travellers .db-to{font-size:clamp(13px,2.4vw,20px)}.travellers .db-columns{font-size:10px;letter-spacing:0}.travellers .booking-number{font-size:12px}.travellers .db-footer{align-items:center;padding:8px 12px;flex-wrap:wrap}.travellers .controls{gap:8px}.travellers .measurement{font-size:11px;grid-column:2 / span 4}.travellers .db-scanpoint{font-size:11px}.travellers .db-status.unknown,.travellers .db-status.stale{font-size:14px}.travellers .db-footer button{min-width:36px;min-height:36px}}
