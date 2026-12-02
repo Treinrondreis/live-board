@@ -7,7 +7,7 @@ const now = Date.parse('2026-12-20T20:00:00Z');
 const station = (LocationSignature, AdvertisedLocationName) => ({ LocationSignature, AdvertisedLocationName });
 const stations = [
   station('Cst', 'Stockholm C'), station('Bdn', 'Boden C'),
-  station('Le', 'Lule� C'), station('Ak', 'Abisko �stra'), station('Nar', 'Narvik'),
+  station('Le', 'Luleå C'), station('Ak', 'Abisko Östra'), station('Nar', 'Narvik'),
 ];
 function event(train, code, mode, time, options = {}) {
   return {
@@ -32,12 +32,12 @@ test('uses the service date across midnight and keeps each actual branch', () =>
   const timetable = collectTimetables(events, stations);
   const south = timetable.get('93|2026-12-20');
   const north = timetable.get('94|2026-12-20');
-  assert.deepEqual(south.map(stop => stop.name), ['Narvik', 'Abisko �stra', 'Stockholm C']);
+  assert.deepEqual(south.map(stop => stop.name), ['Narvik', 'Abisko Östra', 'Stockholm C']);
   assert.equal(south[1].departure.cancelled, true);
   assert.deepEqual(south[2].arrival, {
     date: '2026-12-21', time: '10:13', cancelled: false, actual: null, expected: '10:20',
   });
-  assert.deepEqual(north.map(stop => stop.name), ['Stockholm C', 'Boden C', 'Lule� C']);
+  assert.deepEqual(north.map(stop => stop.name), ['Stockholm C', 'Boden C', 'Luleå C']);
   assert.equal(north[1].arrival.time, '06:08');
   assert.equal(north[1].departure.time, '06:11');
   assert.equal(timetable.has('99|2026-12-20'), false);
@@ -74,11 +74,16 @@ test('uses the published journey on the requested date and preserves next-day ar
   assert.match(south[0].name, /^Narvik/);
   assert.equal(south[0].departure.time, '14:48');
   assert.equal(south.at(-1).arrival.time, '10:13');
-  assert.match(getPublishedStops(publishedPlan, '94', '2026-12-02').at(-1).name, /^Lule�/);
+  assert.equal(getPublishedStops(publishedPlan, '94', '2026-12-02').at(-1).name, 'Lule\u00e5 Centralstation');
+  for (const variants of Object.values(publishedPlan.trains)) {
+    for (const variant of variants) {
+      for (const [, name] of variant.stops) assert.doesNotMatch(name, /\uFFFD/);
+    }
+  }
 });
 
 test('extends only the confirmed cross-border route and uses Samtrafiken during upstream outages', async () => {
-  const borderStations = [...stations, station('Rgn', 'Riksgr�nsen')];
+  const borderStations = [...stations, station('Rgn', 'Riksgränsen')];
   const north = events.filter(row => row.AdvertisedTrainIdent === '94' && !['Le','Nar'].includes(row.LocationSignature));
   north.push(event('94', 'Rgn', 'Avgang', '2026-12-21T11:42:00+01:00'));
   const lookup = createSjTimetable(async () => [{TrainAnnouncement: north}, {TrainStation: borderStations}], () => now);
@@ -97,13 +102,13 @@ test('extends only the confirmed cross-border route and uses Samtrafiken during 
   assert.equal(future.payload.source, 'Samtrafiken');
 });
 
-test('offers both northbound portions when Narvik and Lule� run on the same day', async () => {
+test('offers both northbound portions when Narvik and Luleå run on the same day', async () => {
   const lookup = createSjTimetable(async () => [{TrainAnnouncement: []}, {TrainStation: stations}], () => now);
   const main = await lookup({ train:'94' });
   assert.deepEqual(main.payload.branches, ['narvik', 'lulea']);
   const lulea = await lookup({ train:'94', branch:'lulea' });
   assert.equal(lulea.payload.branch, 'lulea');
-  assert.match(lulea.payload.stops.at(-1).name, /^Lule�/);
+  assert.match(lulea.payload.stops.at(-1).name, /^Luleå/);
   const onlyNarvik = await lookup({ train:'93', date:'2026-12-19', branch:'lulea' });
   assert.equal(onlyNarvik.payload.branch, 'narvik');
   assert.deepEqual(onlyNarvik.payload.branches, ['narvik']);

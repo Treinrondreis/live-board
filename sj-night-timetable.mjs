@@ -98,8 +98,8 @@ function northernStop(train, stops) {
 }
 
 function routeBranch(name) {
-  if (/^(Narvik\b|Riksgr�nsen)/i.test(name ?? '')) return 'narvik';
-  if (/^Lule�/i.test(name ?? '')) return 'lulea';
+  if (/^(Narvik\b|Riksgränsen)/i.test(name ?? '')) return 'narvik';
+  if (/^Luleå/i.test(name ?? '')) return 'lulea';
   return null;
 }
 
@@ -112,7 +112,7 @@ export function getPublishedStops(plan, train, day, branch) {
 }
 
 function isBorder(stop) {
-  return stop && (stop.code.toUpperCase() === 'RGN' || /^Riksgr�nsen/i.test(stop.name));
+  return stop && (stop.code.toUpperCase() === 'RGN' || /^Riksgränsen/i.test(stop.name));
 }
 
 export function extendAtBorder(live, planned, train) {

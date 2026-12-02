@@ -2,7 +2,7 @@ const params = new URLSearchParams(location.search);
 const clock = new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit' });
 const calendar = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', dateStyle: 'short' });
 const publicationDate = new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Stockholm', dateStyle: 'medium' });
-const keyStops = new Set(['CST', 'ARNC', 'U', 'G�', 'SUC', 'U�', 'BDN', 'LE', 'GV', 'KMB', 'AK', 'AKT', 'RGN', 'NVK', 'NAR']);
+const keyStops = new Set(['CST', 'ARNC', 'U', 'GÄ', 'SUC', 'UÅ', 'BDN', 'LE', 'GV', 'KMB', 'AK', 'AKT', 'RGN', 'NVK', 'NAR']);
 const table = document.querySelector('#timetable');
 const body = table.tBodies[0];
 const route = document.querySelector('#route');
@@ -32,7 +32,7 @@ function node(tag, value, className) {
 function timeCell(event) {
   const cell = document.createElement('td');
   if (!event) {
-    cell.textContent = '-';
+    cell.textContent = '–';
     return cell;
   }
   const scheduled = node('time', event.time, 'time');
@@ -46,7 +46,7 @@ function timeCell(event) {
 
 function drawStops() {
   const selected = stops.filter((stop, index) => expanded || index === 0 || index === stops.length - 1 ||
-    keyStops.has(stop.code.toUpperCase()) || /Arlanda|Ume�|Sundsvall|G�vle|Riksgr�nsen/i.test(stop.name));
+    keyStops.has(stop.code.toUpperCase()) || /Arlanda|Umeå|Sundsvall|Gävle|Riksgränsen/i.test(stop.name));
   let priorDay = date.value;
   const rows = selected.map(stop => {
     const row = document.createElement('tr');
@@ -69,7 +69,7 @@ async function load({ refresh = false } = {}) {
   const active = request = new AbortController();
   if (!refresh) {
     status.hidden = false;
-    status.textContent = 'Dienstregeling ophalen.';
+    status.textContent = 'Dienstregeling ophalen…';
     table.hidden = route.hidden = source.hidden = footer.hidden = true;
   }
   const query = new URLSearchParams({ train, date: date.value });
@@ -86,8 +86,8 @@ async function load({ refresh = false } = {}) {
     branchControls.hidden = data.branches.length < 2;
     branchTabs.forEach(tab => tab.setAttribute('aria-pressed', String(tab.value === branch)));
     const labels = [];
-    if (data.updatedAt) labels.push('Trafikverket � opgehaald om ' + clock.format(new Date(data.updatedAt)));
-    if (data.planPublished) labels.push('Dienstregeling Samtrafiken � ' + publicationDate.format(new Date(data.planPublished)));
+    if (data.updatedAt) labels.push('Trafikverket · opgehaald om ' + clock.format(new Date(data.updatedAt)));
+    if (data.planPublished) labels.push('Dienstregeling Samtrafiken · ' + publicationDate.format(new Date(data.planPublished)));
     source.hidden = !labels.length;
     source.textContent = labels.join(' / ');
     if (!stops.length) {
@@ -97,7 +97,7 @@ async function load({ refresh = false } = {}) {
       return;
     }
     const first = stops[0], last = stops.at(-1);
-    route.textContent = 'SJ Nachttrein ' + train + ' � ' + first.name + '  ' + last.name;
+    route.textContent = 'SJ Nachttrein ' + train + ' · ' + first.name + ' → ' + last.name;
     status.hidden = true;
     table.hidden = route.hidden = false;
     drawStops();
