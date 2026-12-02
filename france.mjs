@@ -1,3 +1,4 @@
+import {trackModule} from './memory-stats.mjs';
 import {unzipSync,strFromU8} from 'fflate';
 import GTFS from 'gtfs-realtime-bindings';
 import {XMLParser,XMLValidator} from 'fast-xml-parser';
@@ -117,3 +118,4 @@ export function frenchPayload(page,now=Date.now()){
  return {title:'Vertrektijden '+frenchStations[page].name,country:'FR',source:'SNCF',lastScanAt:franceState.lastRealtimeAt,status:franceState.status,notice:'SNCF TGV, Intercités en TER. Andere vervoerders en RER/Transilien zijn niet volledig opgenomen. Actuele informatie en sporen zijn niet voor elke trein beschikbaar.',quick:[],departures:{all:rows,fernverkehr:rows.filter(fern),regional:rows.filter(r=>!fern(r))}};
 }
 if(!isMainThread&&workerData?.franceBytes)parentPort.postMessage(parseFrenchPlan(workerData.franceBytes,workerData.now));
+trackModule('france',()=>({planRows:plan?.rows||[],live:live?.entity||live||[],tracks:tracks||[]}));

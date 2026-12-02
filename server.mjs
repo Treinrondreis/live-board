@@ -1,3 +1,4 @@
+import {trackModule,memorySnapshot,startMemoryLog} from './memory-stats.mjs';
 import {arrivalSelector} from './arrival-collection.mjs';
 import {iceRadar} from './ice-radar.mjs';
 import {chooseNextBoardStop,selectBoardStops} from './board-stop-selection.mjs';
@@ -100,6 +101,7 @@ let italyState={scanning:false,lastScanAt:null,nextScanAt:null,currentIntervalMi
 let dbState={scanning:false,lastScanAt:null,nextScanAt:null,currentIntervalMinutes:null,trains:[],warnings:[],stations:[]};
 let collectorState={lastScanAt:null,byStation:{},warnings:[]};
 let nightjetPlanState={scanning:false,dateKey:null,lastUpdatedAt:null,rows:[],warnings:[]};
+trackModule('server',()=>({ndovRows,ndovPending,dbTrains:dbState.trains,dbStations:dbState.stations,collectorByStation:collectorState.byStation,italyTrains:italyState.trains,nightjetRows:nightjetPlanState.rows,italyJourneyCache:italyJourneyCache.size,stationCache:stationCache.size,planCache:planCache.size}));
 
 function loadDotEnv(filename){
   if(!fs.existsSync(filename)) return;
@@ -1177,6 +1179,7 @@ const server=http.createServer(async(req,res)=>{
       return sendJson(res,200,{...ndovStatus(),station:station.name,trains:ndovStationRows(station.name).map(({rawStop,...row})=>row)});
     }
     if(url.pathname==="/api/storage")return sendJson(res,200,getStorageInfo());
+    if(url.pathname==="/api/memory"){res.setHeader('Cache-Control','no-store');return sendJson(res,200,memorySnapshot());}
 
     // V4 bron-onafhankelijke Data Hub API. Het bestaande board blijft de
     // oudere endpoints gebruiken zodat deze migratie geen schermgedrag wijzigt.
@@ -1291,6 +1294,7 @@ await initBoardAdmin({config,swissStations,norwegianStations,belgianStations,rfi
 await Promise.all([restoreSwiss(),restoreEntur(),restoreBelgium(),restoreDutchPlan(),restoreRfi(),restoreFrance(),restoreInternational(),restoreSweden(),restoreOebb(),restoreDbBoards().catch(e=>console.error('DB-bordcache laden mislukt:',e.message))]);
 for(const row of await loadBoardCache('NDOV:rows')||[])if(row.plannedTimestamp>Date.now()-86400000)ndovRows.set(row.id,row);
 server.listen(PORT,async()=>{
+  startMemoryLog();
   startReishuisCatalogSync();
   // Flora (mail, PDF's, Expedia, Sanity, treincontrole elke 30 s) uit te zetten met Railway-variabele FLORA=off.
   // Het reisschemaregister en de volglijst blijven dan gewoon werken.

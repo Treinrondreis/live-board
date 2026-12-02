@@ -1,3 +1,4 @@
+import {trackModule} from './memory-stats.mjs';
 import {loadBoardCache,saveBoardCache} from './board-cache.mjs';
 import {recordObservations} from './storage.mjs';
 
@@ -71,3 +72,4 @@ export function rfiPayload(page,swiss=null,now=Date.now()){
  const fern=r=>/^(FR|FA|FB|AV|IC|ICN|EC|ECE|EN|NJ|ITALO|GEX|BEX|PE)$/i.test(r.category)||/freccia|italo|intercity/i.test(r.category+' '+r.operatorName);
  return {title:'Vertrektijden '+rfiStations[page].name,country:'IT',source:swiss?'RFI + OJP':'RFI',lastScanAt:state.lastSuccessAt,status:stale?'stale':swiss&&swiss.status!=='ready'?'partial':'ready',notice:(swiss?'Italiaanse treinen: RFI. RhB-treinen: OJP. ':'')+'RFI toont de komende vertrekken; de informatie kan tot drie minuten achterlopen.'+(stale?' RFI-actualisatie tijdelijk niet beschikbaar.':'')+(!saved?.rows?.length&&saved?.busCount?' RFI toont hier nu alleen busritten; die staan niet op dit treinvertrekbord.':''),quick:swiss?.quick||[],departures:{all,fernverkehr:all.filter(fern),regional:all.filter(r=>!fern(r))}};
 }
+trackModule('rfi',()=>({cache}));

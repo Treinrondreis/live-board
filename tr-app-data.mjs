@@ -1,3 +1,4 @@
+import {trackModule} from './memory-stats.mjs';
 import {contentUrl,getTrips} from './tr-app-content.mjs';
 import fs from 'node:fs/promises';
 import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads';
@@ -59,3 +60,4 @@ export function createTreinreizigerHandler({stations,getBoard}){
  };
 }
 if(!isMainThread&&workerData?.appPlan)parentPort.postMessage(parseDutchPlan(workerData.bytes,[workerData.station],Date.now()));
+trackModule('tr-app-data',()=>({temporary,catalog}));

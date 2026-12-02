@@ -1,3 +1,4 @@
+import {trackModule} from './memory-stats.mjs';
 import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads';
 import {unzipSync} from 'fflate';
 import {saveBoardCache,loadBoardCache} from './board-cache.mjs';
@@ -74,3 +75,4 @@ export function combineDutchRows(planned,realtime,now=Date.now()){
  return [...planned.filter(p=>!realtime.some(r=>same(p,r))),...realtime.filter(r=>!r.departed&&!r.notBoardable&&(r.cancelled?r.plannedTimestamp:r.expectedTimestamp)>=now-600000).map(r=>{const base=planned.find(p=>same(p,r));return base?{...base,...r,futureRoute:r.futureRoute?.length?r.futureRoute:base.futureRoute}:r;})];
 }
 if(!isMainThread&&workerData?.stations)parentPort.postMessage(parseDutchPlan(workerData.bytes,workerData.stations,workerData.now));
+trackModule('nl-planning',()=>({plan:plan||[]}));
