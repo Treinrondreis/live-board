@@ -1,7 +1,8 @@
 const params = new URLSearchParams(location.search);
 const clock = new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit' });
 const calendar = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', dateStyle: 'short' });
-const keyStops = new Set(['Cst', 'Arnc', 'U', 'G�', 'Suc', 'U�', 'Bdn', 'Le', 'Gv', 'Kmb', 'Ak', 'Akt', 'Rgn', 'Nvk', 'Nar']);
+const publicationDate = new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Stockholm', dateStyle: 'medium' });
+const keyStops = new Set(['CST', 'ARNC', 'U', 'G�', 'SUC', 'U�', 'BDN', 'LE', 'GV', 'KMB', 'AK', 'AKT', 'RGN', 'NVK', 'NAR']);
 const table = document.querySelector('#timetable');
 const body = table.tBodies[0];
 const route = document.querySelector('#route');
@@ -10,8 +11,11 @@ const source = document.querySelector('#source');
 const date = document.querySelector('#date');
 const more = document.querySelector('#more');
 const footer = document.querySelector('#footer');
-const tabs = [...document.querySelectorAll('.tab')];
+const tabs = [...document.querySelectorAll('#directions button')];
+const branchTabs = [...document.querySelectorAll('#branches button')];
+const branchControls = document.querySelector('#branches');
 let train = params.get('train') === '94' ? '94' : '93';
+let branch = ['narvik', 'lulea'].includes(params.get('branch')) ? params.get('branch') : null;
 let stops = [];
 let expanded = false;
 let request;
@@ -42,7 +46,7 @@ function timeCell(event) {
 
 function drawStops() {
   const selected = stops.filter((stop, index) => expanded || index === 0 || index === stops.length - 1 ||
-    keyStops.has(stop.code) || /Arlanda|Ume�|Sundsvall|G�vle|Riksgr�nsen/i.test(stop.name));
+    keyStops.has(stop.code.toUpperCase()) || /Arlanda|Ume�|Sundsvall|G�vle|Riksgr�nsen/i.test(stop.name));
   let priorDay = date.value;
   const rows = selected.map(stop => {
     const row = document.createElement('tr');
@@ -69,6 +73,7 @@ async function load({ refresh = false } = {}) {
     table.hidden = route.hidden = source.hidden = footer.hidden = true;
   }
   const query = new URLSearchParams({ train, date: date.value });
+  if (branch) query.set('branch', branch);
   try {
     const response = await fetch('/api/sj-night-timetable?' + query, { signal: active.signal, cache: 'no-store' });
     const data = await response.json();
@@ -77,12 +82,18 @@ async function load({ refresh = false } = {}) {
     if (data.max) date.max = data.max;
     if (!response.ok) throw Error(data.error);
     stops = data.stops;
-    source.hidden = false;
-    source.textContent = 'Trafikverket � opgehaald om ' + clock.format(new Date(data.updatedAt));
+    branch = data.branch;
+    branchControls.hidden = data.branches.length < 2;
+    branchTabs.forEach(tab => tab.setAttribute('aria-pressed', String(tab.value === branch)));
+    const labels = [];
+    if (data.updatedAt) labels.push('Trafikverket � opgehaald om ' + clock.format(new Date(data.updatedAt)));
+    if (data.planPublished) labels.push('Dienstregeling Samtrafiken � ' + publicationDate.format(new Date(data.planPublished)));
+    source.hidden = !labels.length;
+    source.textContent = labels.join(' / ');
     if (!stops.length) {
       route.hidden = table.hidden = footer.hidden = true;
       status.hidden = false;
-      status.textContent = 'Voor deze richting en datum heeft Trafikverket geen dienstregeling beschikbaar.';
+      status.textContent = 'Voor deze richting en datum is geen dienstregeling beschikbaar.';
       return;
     }
     const first = stops[0], last = stops.at(-1);
@@ -93,6 +104,7 @@ async function load({ refresh = false } = {}) {
   } catch (error) {
     if (active.signal.aborted) return;
     table.hidden = route.hidden = source.hidden = footer.hidden = true;
+    branchControls.hidden = true;
     status.hidden = false;
     status.textContent = error.message || 'De dienstregeling is tijdelijk niet beschikbaar.';
   }
@@ -101,16 +113,28 @@ async function load({ refresh = false } = {}) {
 function select() {
   if (!date.reportValidity()) return;
   expanded = false;
-  history.replaceState(null, '', '?' + new URLSearchParams({ train, date: date.value }));
+  const query = new URLSearchParams({ train, date: date.value });
+  if (branch) query.set('branch', branch);
+  history.replaceState(null, '', '?' + query);
   void load();
 }
 
 for (const tab of tabs) tab.addEventListener('click', () => {
   train = tab.value;
+  branch = null;
+  branchControls.hidden = true;
   tabs.forEach(option => option.setAttribute('aria-pressed', String(option === tab)));
   select();
 });
-date.addEventListener('change', select);
+for (const tab of branchTabs) tab.addEventListener('click', () => {
+  branch = tab.value;
+  select();
+});
+date.addEventListener('change', () => {
+  branch = null;
+  branchControls.hidden = true;
+  select();
+});
 more.addEventListener('click', () => {
   expanded = !expanded;
   drawStops();

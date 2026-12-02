@@ -1,10 +1,12 @@
 import { validDay } from './night-routes.mjs';
+import publishedPlan from './sj-night-plan.json' with { type: 'json' };
 
 const DAY = 86_400_000;
 const REFRESH = 120_000;
 const calendar = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', dateStyle: 'short' });
 const clock = new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit' });
 const trains = ['93', '94'];
+const branches = ['narvik', 'lulea'];
 const fields = [
   'AdvertisedTrainIdent', 'ActivityType', 'AdvertisedTimeAtLocation', 'EstimatedTimeAtLocation',
   'TimeAtLocation', 'DepartureDateOTN', 'LocationSignature', 'Advertised', 'Deleted', 'Canceled', 'ModifiedTime',
@@ -84,13 +86,57 @@ function forDisplay(event) {
   return { date, time, cancelled, actual, expected };
 }
 
-export function createSjTimetable(request, now = Date.now) {
+function planEvent(day, time) {
+  if (!time) return null;
+  const [offset, hhmm] = time;
+  const on = new Date(Date.parse(day + 'T00:00:00Z') + offset * DAY).toISOString().slice(0, 10);
+  return { date: on, time: hhmm, cancelled: false, actual: null, expected: null };
+}
+
+function northernStop(train, stops) {
+  return train === '93' ? stops[0] : stops.at(-1);
+}
+
+function routeBranch(name) {
+  if (/^(Narvik\b|Riksgr�nsen)/i.test(name ?? '')) return 'narvik';
+  if (/^Lule�/i.test(name ?? '')) return 'lulea';
+  return null;
+}
+
+export function getPublishedStops(plan, train, day, branch) {
+  const pattern = plan?.trains?.[train]?.find(variant => variant.dates.includes(day) &&
+    (!branch || routeBranch(northernStop(train, variant.stops)[1]) === branch));
+  return pattern?.stops.map(([code, name, arrival, departure]) => ({
+    code, name, arrival: planEvent(day, arrival), departure: planEvent(day, departure),
+  })) ?? [];
+}
+
+function isBorder(stop) {
+  return stop && (stop.code.toUpperCase() === 'RGN' || /^Riksgr�nsen/i.test(stop.name));
+}
+
+export function extendAtBorder(live, planned, train) {
+  if (!live.length || !planned.length) return live;
+  const towardStockholm = train === '93';
+  const outerLive = towardStockholm ? live[0] : live.at(-1);
+  const outerPlan = towardStockholm ? planned[0] : planned.at(-1);
+  if (!isBorder(outerLive) || !/^Narvik\b/i.test(outerPlan.name)) return live;
+  const border = planned.findIndex(isBorder);
+  if (border < 0) return live;
+  return towardStockholm ? [...planned.slice(0, border), ...live] : [...live, ...planned.slice(border + 1)];
+}
+
+export function createSjTimetable(request, now = Date.now, plan = publishedPlan) {
   let pending;
   let cache;
   let fetchedAt = 0;
+  let retryAt = 0;
+  const planEnd = Object.values(plan?.trains ?? {}).flatMap(patterns =>
+    patterns.map(pattern => pattern.dates.at(-1))).sort().at(-1);
 
   async function snapshot(range) {
     if (cache && now() - fetchedAt < REFRESH && cache.min === range.min) return cache;
+    if (now() < retryAt) throw Error('Tijdelijk geen Trafikverket-gegevens');
     if (!pending) {
       pending = request(timetableQuery(range)).then(result => {
         const items = result[0]?.TrainAnnouncement;
@@ -100,24 +146,45 @@ export function createSjTimetable(request, now = Date.now) {
         }
         fetchedAt = now();
         return cache = { min: range.min, stops: collectTimetables(items, stations) };
+      }).catch(error => {
+        retryAt = now() + 30_000;
+        throw error;
       }).finally(() => { pending = undefined; });
     }
     return pending;
   }
 
-  return async function lookup({ date, train }) {
+  return async function lookup({ date, train, branch }) {
     const range = timetableRange(now());
+    const max = planEnd && planEnd > range.max ? planEnd : range.max;
     const day = date ?? range.date;
-    if (!trains.includes(train) || !validDay(day) || day < range.min || day > range.max) {
-      return { status: 400, payload: { ...range, error: 'Kies trein 93 of 94 en een datum binnen de getoonde periode.' } };
+    if (!trains.includes(train) || branch != null && !branches.includes(branch) ||
+        !validDay(day) || day < range.min || day > max) {
+      return { status: 400, payload: { ...range, max, error: 'Kies trein 93 of 94 en een datum binnen de getoonde periode.' } };
     }
-    try {
-      const { stops } = await snapshot(range);
-      return { status: 200, payload: { date: day, min: range.min, max: range.max, train,
-        source: 'Trafikverket', updatedAt: new Date(fetchedAt).toISOString(),
-        stops: stops.get(train + '|' + day) ?? [] } };
-    } catch {
-      return { status: 503, payload: { ...range, error: 'De dienstregeling is tijdelijk niet beschikbaar.' } };
+    const plannedRoutes = new Map(branches.map(key => [key, getPublishedStops(plan, train, day, key)])
+      .filter(([, stops]) => stops.length));
+    let live;
+    if (day <= range.max) {
+      try {
+        const { stops } = await snapshot(range);
+        live = stops.get(train + '|' + day);
+      } catch {
+        if (!plannedRoutes.size) return { status: 503, payload: { ...range, max, error: 'De dienstregeling is tijdelijk niet beschikbaar.' } };
+      }
     }
+    const liveBranch = routeBranch(northernStop(train, live ?? [])?.name);
+    const options = branches.filter(key => key === liveBranch || plannedRoutes.has(key));
+    const selected = options.includes(branch) ? branch : (liveBranch ?? options[0] ?? null);
+    const planned = plannedRoutes.get(selected) ?? [];
+    const showLive = live && (!selected || selected === liveBranch);
+    const stops = showLive ? extendAtBorder(live, planned, train) : planned;
+    const usesPlan = (!showLive || stops !== live) && stops.length > 0;
+    return { status: 200, payload: {
+      date: day, min: range.min, max, train, stops, branch: selected, branches: options,
+      source: showLive ? 'Trafikverket' : (usesPlan ? 'Samtrafiken' : 'Trafikverket'),
+      updatedAt: showLive ? new Date(fetchedAt).toISOString() : null,
+      planPublished: usesPlan ? plan.published : null,
+    } };
   };
 }
