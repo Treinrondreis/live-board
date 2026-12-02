@@ -1,7 +1,8 @@
 import {saveBoardCache,loadBoardCache} from './board-cache.mjs';
 import {recordObservations} from './storage.mjs';
+import {swedishHistoryState,startSwedishRealizations} from './swedish-realizations.mjs';
 export const swedishStations=Object.fromEntries([['stockholm','Stockholm Central'],['malmo','Malmö Central'],['goteborg','Göteborg Central'],['lulea','Luleå Central'],['abisko','Abisko Östra'],['abisko-turiststation','Abisko Turiststation'],['boden','Boden Central'],['kiruna','Kiruna'],['haparanda','Haparanda']].map(([id,name])=>[id,{name}]));
-export const swedenState={source:'TRAFIKVERKET',status:'starting',error:null,lastSuccessAt:null,stations:{}};
+export const swedenState={source:'TRAFIKVERKET',status:'starting',error:null,lastSuccessAt:null,stations:{},realizations:swedishHistoryState};
 const cache=new Map();let stations=[],busy=false;
 const clock=t=>new Intl.DateTimeFormat('nl-NL',{timeZone:'Europe/Stockholm',hour:'2-digit',minute:'2-digit'}).format(t);
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/centralstation|central| c$/g,'').replace(/[^a-z0-9]/g,'');
@@ -44,7 +45,7 @@ export async function scanSweden(){
  }catch(e){swedenState.status='error';swedenState.error=e.message;}finally{busy=false;}
 }
 export async function restoreSweden(){for(const page of Object.keys(swedishStations)){const saved=await loadBoardCache('TRAFIKVERKET:'+page);if(saved)cache.set(page,saved);}}
-export function startSweden(){void scanSweden();setInterval(()=>void scanSweden(),60000).unref();}
+export function startSweden(){void scanSweden();setInterval(()=>void scanSweden(),60000).unref();startSwedishRealizations(request);}
 export function swedishPayload(page,now=Date.now()){
  if(!Object.hasOwn(swedishStations,page))return null;
  const saved=cache.get(page),stale=!saved||now-saved.at>180000;

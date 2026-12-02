@@ -5,11 +5,13 @@ import {initDayReports} from './day-reports.mjs';
 import {initFlora} from './flora-store.mjs';
 import {initExpedia} from './expedia-store.mjs';
 import {initReishuis} from './reishuis-store.mjs';
+import {initSwedishRealizations} from './swedish-realizations.mjs';
 let db;
 export async function initBoardCache({backend,pool,sqlite}){
  for(const st of cacheWrites.values())if(st.timer)clearTimeout(st.timer);
  cacheWrites.clear();
  db={backend,pool,sqlite};
+ await initSwedishRealizations(db);
  initReishuis(db);
  await initFlora(db);
  await initExpedia(db);
