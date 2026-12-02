@@ -10,6 +10,7 @@
     .board-head { flex-wrap: wrap; }
     .controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-right: 14px; background: var(--soft); border-bottom: 1px solid var(--line); }
     .controls .tabs { border-bottom: 0; }
+    .branches { border-bottom: 1px solid var(--line); }
     .tab[aria-pressed="true"] { background: white; color: #b42431; box-shadow: inset 0 -2px var(--red); }
     .date { display: flex; align-items: center; gap: 8px; font-size: 13px; }
     .date input { color: inherit; background: white; font: inherit; border: 1px solid var(--line); border-radius: 4px; padding: 5px 8px; }
@@ -43,11 +44,15 @@
       <span class="live" id="source" hidden></span>
     </header>
     <div class="controls">
-      <div class="tabs" role="group" aria-label="Richting">
+      <div class="tabs" id="directions" role="group" aria-label="Richting">
         <button class="tab" type="button" value="93" aria-pressed="true">Richting Stockholm</button>
         <button class="tab" type="button" value="94" aria-pressed="false">Richting Noorden</button>
       </div>
       <label class="date">Vertrekdatum <input type="date" id="date" required></label>
+    </div>
+    <div class="tabs branches" id="branches" role="group" aria-label="Plaats in het noorden" hidden>
+      <button class="tab" type="button" value="narvik" aria-pressed="false">Narvik</button>
+      <button class="tab" type="button" value="lulea" aria-pressed="false">Lule�</button>
     </div>
     <div class="route" id="route" hidden></div>
     <p class="status-line" id="status" role="status">Dienstregeling ophalen.</p>
