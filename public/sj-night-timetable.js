@@ -11,8 +11,11 @@ const source = document.querySelector('#source');
 const date = document.querySelector('#date');
 const more = document.querySelector('#more');
 const footer = document.querySelector('#footer');
-const tabs = [...document.querySelectorAll('.tab')];
+const tabs = [...document.querySelectorAll('#directions button')];
+const branchTabs = [...document.querySelectorAll('#branches button')];
+const branchControls = document.querySelector('#branches');
 let train = params.get('train') === '94' ? '94' : '93';
+let branch = ['narvik', 'lulea'].includes(params.get('branch')) ? params.get('branch') : null;
 let stops = [];
 let expanded = false;
 let request;
@@ -70,6 +73,7 @@ async function load({ refresh = false } = {}) {
     table.hidden = route.hidden = source.hidden = footer.hidden = true;
   }
   const query = new URLSearchParams({ train, date: date.value });
+  if (branch) query.set('branch', branch);
   try {
     const response = await fetch('/api/sj-night-timetable?' + query, { signal: active.signal, cache: 'no-store' });
     const data = await response.json();
@@ -78,6 +82,9 @@ async function load({ refresh = false } = {}) {
     if (data.max) date.max = data.max;
     if (!response.ok) throw Error(data.error);
     stops = data.stops;
+    branch = data.branch;
+    branchControls.hidden = data.branches.length < 2;
+    branchTabs.forEach(tab => tab.setAttribute('aria-pressed', String(tab.value === branch)));
     const labels = [];
     if (data.updatedAt) labels.push('Trafikverket � opgehaald om ' + clock.format(new Date(data.updatedAt)));
     if (data.planPublished) labels.push('Dienstregeling Samtrafiken � ' + publicationDate.format(new Date(data.planPublished)));
@@ -97,6 +104,7 @@ async function load({ refresh = false } = {}) {
   } catch (error) {
     if (active.signal.aborted) return;
     table.hidden = route.hidden = source.hidden = footer.hidden = true;
+    branchControls.hidden = true;
     status.hidden = false;
     status.textContent = error.message || 'De dienstregeling is tijdelijk niet beschikbaar.';
   }
@@ -105,16 +113,28 @@ async function load({ refresh = false } = {}) {
 function select() {
   if (!date.reportValidity()) return;
   expanded = false;
-  history.replaceState(null, '', '?' + new URLSearchParams({ train, date: date.value }));
+  const query = new URLSearchParams({ train, date: date.value });
+  if (branch) query.set('branch', branch);
+  history.replaceState(null, '', '?' + query);
   void load();
 }
 
 for (const tab of tabs) tab.addEventListener('click', () => {
   train = tab.value;
+  branch = null;
+  branchControls.hidden = true;
   tabs.forEach(option => option.setAttribute('aria-pressed', String(option === tab)));
   select();
 });
-date.addEventListener('change', select);
+for (const tab of branchTabs) tab.addEventListener('click', () => {
+  branch = tab.value;
+  select();
+});
+date.addEventListener('change', () => {
+  branch = null;
+  branchControls.hidden = true;
+  select();
+});
 more.addEventListener('click', () => {
   expanded = !expanded;
   drawStops();
