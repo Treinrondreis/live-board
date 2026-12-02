@@ -1,7 +1,8 @@
 const params = new URLSearchParams(location.search);
 const clock = new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit' });
 const calendar = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', dateStyle: 'short' });
-const keyStops = new Set(['Cst', 'Arnc', 'U', 'G�', 'Suc', 'U�', 'Bdn', 'Le', 'Gv', 'Kmb', 'Ak', 'Akt', 'Rgn', 'Nvk', 'Nar']);
+const publicationDate = new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Stockholm', dateStyle: 'medium' });
+const keyStops = new Set(['CST', 'ARNC', 'U', 'G�', 'SUC', 'U�', 'BDN', 'LE', 'GV', 'KMB', 'AK', 'AKT', 'RGN', 'NVK', 'NAR']);
 const table = document.querySelector('#timetable');
 const body = table.tBodies[0];
 const route = document.querySelector('#route');
@@ -42,7 +43,7 @@ function timeCell(event) {
 
 function drawStops() {
   const selected = stops.filter((stop, index) => expanded || index === 0 || index === stops.length - 1 ||
-    keyStops.has(stop.code) || /Arlanda|Ume�|Sundsvall|G�vle|Riksgr�nsen/i.test(stop.name));
+    keyStops.has(stop.code.toUpperCase()) || /Arlanda|Ume�|Sundsvall|G�vle|Riksgr�nsen/i.test(stop.name));
   let priorDay = date.value;
   const rows = selected.map(stop => {
     const row = document.createElement('tr');
@@ -77,12 +78,15 @@ async function load({ refresh = false } = {}) {
     if (data.max) date.max = data.max;
     if (!response.ok) throw Error(data.error);
     stops = data.stops;
-    source.hidden = false;
-    source.textContent = 'Trafikverket � opgehaald om ' + clock.format(new Date(data.updatedAt));
+    const labels = [];
+    if (data.updatedAt) labels.push('Trafikverket � opgehaald om ' + clock.format(new Date(data.updatedAt)));
+    if (data.planPublished) labels.push('Dienstregeling Samtrafiken � ' + publicationDate.format(new Date(data.planPublished)));
+    source.hidden = !labels.length;
+    source.textContent = labels.join(' / ');
     if (!stops.length) {
       route.hidden = table.hidden = footer.hidden = true;
       status.hidden = false;
-      status.textContent = 'Voor deze richting en datum heeft Trafikverket geen dienstregeling beschikbaar.';
+      status.textContent = 'Voor deze richting en datum is geen dienstregeling beschikbaar.';
       return;
     }
     const first = stops[0], last = stops.at(-1);
