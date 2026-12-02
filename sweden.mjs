@@ -22,6 +22,7 @@ export function swedishRows(page,items,list,at=Date.now()){
   return [{id,source:'TRAFIKVERKET',sourceTripId:date+'|'+number,sourceEventId:id,serviceDate:date,trainKey:date+'|'+number,number,category,train:category+' '+number,transportMode:'rail',observedAt:swedishStations[page].name,stationCode:r.LocationSignature,countryCode:'SE',eventMode:'departure',plannedTimestamp:planned,expectedTimestamp:expected,plannedTime:clock(planned),time:clock(planned),currentTime:clock(expected),plannedTrack:'',currentTrack:track,track:cancelled?'—':track||'—',delay,cancelled,hasRealtime,status:cancelled?'Geannuleerd':delay?`${delay>0?'+':''}${delay} min`:'',from:swedishStations[page].name,to:dest.join(' / ')||'—',futureStops:[...via,...dest],route:[...via,...dest],messageTimestamp:at}];
  });
 }
+export { request as requestSwedishData };
 async function request(query){
  const key=process.env.TRAFIKVERKET_API_KEY;if(!key)throw Error('TRAFIKVERKET_API_KEY ontbreekt');
  const response=await fetch('https://api.trafikinfo.trafikverket.se/v2/data.json',{method:'POST',headers:{'Content-Type':'text/xml'},body:`<REQUEST><LOGIN authenticationkey="${xml(key)}"/>${query}</REQUEST>`,signal:AbortSignal.timeout(25000)});

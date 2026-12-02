@@ -41,7 +41,8 @@ import {startConnectionMonitor,handleConnections} from './connections-monitor.mj
 import {recordConnectionPlanHour,recordConnectionEvents} from './connections-store.mjs';
 import {connectionArrivalSelector} from './connection-collection.mjs';
 import {createTreinreizigerHandler,activeAppStation,acceptAppRow} from './tr-app-data.mjs';
-import {swedishStations,swedenState,swedishPayload,restoreSweden,startSweden} from './sweden.mjs';
+import {swedishStations,swedenState,swedishPayload,restoreSweden,startSweden,requestSwedishData} from './sweden.mjs';
+import {createSjTimetable} from './sj-night-timetable.mjs';
 import {initBoardAdmin,handleBoardAdmin,applyBoardSettings,boardSource,duplicatePayload} from './board-admin.mjs';
 import {handleAdminSecurity,securityStatus,adminAuthenticated} from './admin-security.mjs';
 import {BoundedCache} from './bounded-cache.mjs';
@@ -1110,10 +1111,19 @@ function travellerLiveRows(){
 }
 const handleTravellers=createTravellersHandler(createTravellersService({measurements:travellerMeasurements,liveRows:travellerLiveRows}));
 
+const sjTimetable=createSjTimetable(requestSwedishData);
 const server=http.createServer(async(req,res)=>{
   enableCompression(req,res);
   try{
     const url=new URL(req.url,`http://${req.headers.host}`);
+    if(req.method==="GET"&&url.pathname==="/api/sj-night-timetable"){
+      const result=await sjTimetable({train:url.searchParams.get("train"),date:url.searchParams.get("date")});
+      res.setHeader("Cache-Control","no-store");
+      return sendJson(res,result.status,result.payload);
+    }
+    if(req.method==="GET"&&['/embed/sj-93-94','/embed/sj-93-94/'].includes(url.pathname)){
+      return sendFile(res,path.join(publicDir,"sj-night-timetable.html"));
+    }
     if(await handleTravellers(req,res,url))return;
     if(['/reizigers','/reizigers/','/reizigers.html'].includes(url.pathname)){res.setHeader('X-Robots-Tag','noindex, nofollow, noarchive');res.setHeader('Cache-Control','no-store');}
     if(url.pathname.startsWith('/api/views/'))res.embedQuery=url.searchParams;

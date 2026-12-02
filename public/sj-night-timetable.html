@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Dienstregeling SJ-nachttreinen 93 en 94</title>
+  <link rel="stylesheet" href="/koeln-embed.css">
+  <style>
+    [hidden] { display: none !important; }
+    .board-head { flex-wrap: wrap; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-right: 14px; background: var(--soft); border-bottom: 1px solid var(--line); }
+    .controls .tabs { border-bottom: 0; }
+    .tab[aria-pressed="true"] { background: white; color: #b42431; box-shadow: inset 0 -2px var(--red); }
+    .date { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+    .date input { color: inherit; background: white; font: inherit; border: 1px solid var(--line); border-radius: 4px; padding: 5px 8px; }
+    .route { padding: 10px 14px; background: var(--soft); border-bottom: 1px solid var(--line); }
+    .route .time { font-size: inherit; }
+    .table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+    .table th, .table td { border-bottom: 1px solid var(--line); text-align: left; padding: 8px 14px; }
+    .table thead th { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: #666; }
+    .table thead th:not(:first-child) { width: 22%; }
+    .table tbody th { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+    .table tr:nth-child(even) { background: var(--soft); }
+    .table .time { font-size: 16px; }
+    .table .change { display: block; font-size: 11px; color: #515151; }
+    .table .cancel { color: #ab2222; font-weight: 700; }
+    .table .day { display: block; color: #666; font-size: 11px; font-weight: 400; }
+    .status-line { margin: 0; padding: 10px 14px; }
+    :focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+    @media (max-width: 720px) {
+      .controls { padding-right: 0; }
+      .date { margin: 0 11px 8px; }
+      .table th, .table td { padding-inline: 8px; }
+      .table thead th:not(:first-child) { width: 25%; }
+    }
+  </style>
+  <script defer src="/sj-night-timetable.js"></script>
+</head>
+<body>
+  <main class="board">
+    <header class="board-head">
+      <h2>Nachttrein Stockholm - Narvik / Lule�</h2>
+      <span class="live" id="source" hidden></span>
+    </header>
+    <div class="controls">
+      <div class="tabs" role="group" aria-label="Richting">
+        <button class="tab" type="button" value="93" aria-pressed="true">Richting Stockholm</button>
+        <button class="tab" type="button" value="94" aria-pressed="false">Richting Noorden</button>
+      </div>
+      <label class="date">Vertrekdatum <input type="date" id="date" required></label>
+    </div>
+    <div class="route" id="route" hidden></div>
+    <p class="status-line" id="status" role="status">Dienstregeling ophalen.</p>
+    <table class="table" id="timetable" aria-label="Dienstregeling per station" hidden>
+      <thead><tr><th scope="col">Station</th><th scope="col">Aankomst</th><th scope="col">Vertrek</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <footer class="board-footer" id="footer" hidden>
+      <button class="primary" type="button" id="more" aria-controls="timetable" aria-expanded="false">Toon alle haltes</button>
+    </footer>
+    <noscript><p class="status-line">Schakel JavaScript in om de dienstregeling per reisdatum op te vragen.</p></noscript>
+  </main>
+</body>
+</html>
