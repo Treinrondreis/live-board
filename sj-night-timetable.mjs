@@ -6,6 +6,7 @@ const REFRESH = 120_000;
 const calendar = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', dateStyle: 'short' });
 const clock = new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit' });
 const trains = ['93', '94'];
+const branches = ['narvik', 'lulea'];
 const fields = [
   'AdvertisedTrainIdent', 'ActivityType', 'AdvertisedTimeAtLocation', 'EstimatedTimeAtLocation',
   'TimeAtLocation', 'DepartureDateOTN', 'LocationSignature', 'Advertised', 'Deleted', 'Canceled', 'ModifiedTime',
@@ -92,8 +93,19 @@ function planEvent(day, time) {
   return { date: on, time: hhmm, cancelled: false, actual: null, expected: null };
 }
 
-export function getPublishedStops(plan, train, day) {
-  const pattern = plan?.trains?.[train]?.find(variant => variant.dates.includes(day));
+function northernStop(train, stops) {
+  return train === '93' ? stops[0] : stops.at(-1);
+}
+
+function routeBranch(name) {
+  if (/^(Narvik\b|Riksgr�nsen)/i.test(name ?? '')) return 'narvik';
+  if (/^Lule�/i.test(name ?? '')) return 'lulea';
+  return null;
+}
+
+export function getPublishedStops(plan, train, day, branch) {
+  const pattern = plan?.trains?.[train]?.find(variant => variant.dates.includes(day) &&
+    (!branch || routeBranch(northernStop(train, variant.stops)[1]) === branch));
   return pattern?.stops.map(([code, name, arrival, departure]) => ({
     code, name, arrival: planEvent(day, arrival), departure: planEvent(day, departure),
   })) ?? [];
@@ -142,30 +154,37 @@ export function createSjTimetable(request, now = Date.now, plan = publishedPlan)
     return pending;
   }
 
-  return async function lookup({ date, train }) {
+  return async function lookup({ date, train, branch }) {
     const range = timetableRange(now());
     const max = planEnd && planEnd > range.max ? planEnd : range.max;
     const day = date ?? range.date;
-    if (!trains.includes(train) || !validDay(day) || day < range.min || day > max) {
+    if (!trains.includes(train) || branch != null && !branches.includes(branch) ||
+        !validDay(day) || day < range.min || day > max) {
       return { status: 400, payload: { ...range, max, error: 'Kies trein 93 of 94 en een datum binnen de getoonde periode.' } };
     }
-    const planned = getPublishedStops(plan, train, day);
+    const plannedRoutes = new Map(branches.map(key => [key, getPublishedStops(plan, train, day, key)])
+      .filter(([, stops]) => stops.length));
     let live;
     if (day <= range.max) {
       try {
         const { stops } = await snapshot(range);
         live = stops.get(train + '|' + day);
       } catch {
-        if (!planned.length) return { status: 503, payload: { ...range, max, error: 'De dienstregeling is tijdelijk niet beschikbaar.' } };
+        if (!plannedRoutes.size) return { status: 503, payload: { ...range, max, error: 'De dienstregeling is tijdelijk niet beschikbaar.' } };
       }
     }
-    const stops = live ? extendAtBorder(live, planned, train) : planned;
-    const usesPlan = stops === planned || (live && stops !== live);
+    const liveBranch = routeBranch(northernStop(train, live ?? [])?.name);
+    const options = branches.filter(key => key === liveBranch || plannedRoutes.has(key));
+    const selected = options.includes(branch) ? branch : (liveBranch ?? options[0] ?? null);
+    const planned = plannedRoutes.get(selected) ?? [];
+    const showLive = live && (!selected || selected === liveBranch);
+    const stops = showLive ? extendAtBorder(live, planned, train) : planned;
+    const usesPlan = (!showLive || stops !== live) && stops.length > 0;
     return { status: 200, payload: {
-      date: day, min: range.min, max, train, stops,
-      source: live ? 'Trafikverket' : (usesPlan && stops.length ? 'Samtrafiken' : 'Trafikverket'),
-      updatedAt: live ? new Date(fetchedAt).toISOString() : null,
-      planPublished: usesPlan && stops.length ? plan.published : null,
+      date: day, min: range.min, max, train, stops, branch: selected, branches: options,
+      source: showLive ? 'Trafikverket' : (usesPlan ? 'Samtrafiken' : 'Trafikverket'),
+      updatedAt: showLive ? new Date(fetchedAt).toISOString() : null,
+      planPublished: usesPlan ? plan.published : null,
     } };
   };
 }
