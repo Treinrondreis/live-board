@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { collectTimetables, createSjTimetable, timetableRange } from './sj-night-timetable.mjs';
+import { collectTimetables, createSjTimetable, getPublishedStops, timetableRange } from './sj-night-timetable.mjs';
+import publishedPlan from './sj-night-plan.json' with { type: 'json' };
 
 const now = Date.parse('2026-12-20T20:00:00Z');
 const station = (LocationSignature, AdvertisedLocationName) => ({ LocationSignature, AdvertisedLocationName });
@@ -48,7 +49,7 @@ test('validates public inputs, coalesces requests and distinguishes source error
     requests++;
     assert.match(query, /AdvertisedTrainIdent" value="93,94"/);
     return [{ TrainAnnouncement: events }, { TrainStation: stations }];
-  }, () => now);
+  }, () => now, null);
   assert.equal((await lookup({ train: '96', date: '2026-12-20' })).status, 400);
   assert.equal((await lookup({ train: '93', date: '2027-02-31' })).status, 400);
   assert.equal((await lookup({ train: '93', date: '2027-04-14' })).status, 400);
@@ -56,9 +57,42 @@ test('validates public inputs, coalesces requests and distinguishes source error
   assert.equal(requests, 1);
   assert.deepEqual(results.map(result => result.payload.stops.length), [3, 3]);
   assert.deepEqual((await lookup({ train: '93', date: '2026-12-25' })).payload.stops, []);
-  const broken = createSjTimetable(async () => { throw Error('private upstream error'); }, () => now);
+  const broken = createSjTimetable(async () => { throw Error('private upstream error'); }, () => now, null);
   const unavailable = await broken({ train: '93' });
   assert.equal(unavailable.status, 503);
   assert.doesNotMatch(unavailable.payload.error, /private upstream error/);
   assert.equal(timetableRange(Date.parse('2026-12-20T23:30:00Z')).date, '2026-12-21');
+});
+
+test('uses the published journey on the requested date and preserves next-day arrivals', () => {
+  const north = getPublishedStops(publishedPlan, '94', '2026-12-20');
+  const south = getPublishedStops(publishedPlan, '93', '2026-12-20');
+  assert.equal(north[0].departure.time, '18:12');
+  assert.match(north.at(-1).name, /^Narvik/);
+  assert.equal(north.at(-1).arrival.time, '12:43');
+  assert.equal(north.at(-1).arrival.date, '2026-12-21');
+  assert.match(south[0].name, /^Narvik/);
+  assert.equal(south[0].departure.time, '14:48');
+  assert.equal(south.at(-1).arrival.time, '10:13');
+  assert.match(getPublishedStops(publishedPlan, '94', '2026-12-02').at(-1).name, /^Lule�/);
+});
+
+test('extends only the confirmed cross-border route and uses Samtrafiken during upstream outages', async () => {
+  const borderStations = [...stations, station('Rgn', 'Riksgr�nsen')];
+  const north = events.filter(row => row.AdvertisedTrainIdent === '94' && !['Le','Nar'].includes(row.LocationSignature));
+  north.push(event('94', 'Rgn', 'Avgang', '2026-12-21T11:42:00+01:00'));
+  const lookup = createSjTimetable(async () => [{TrainAnnouncement: north}, {TrainStation: borderStations}], () => now);
+  const mixed = await lookup({ train:'94' });
+  assert.equal(mixed.payload.source, 'Trafikverket');
+  assert.equal(mixed.payload.planPublished, '2026-12-01');
+  assert.match(mixed.payload.stops.at(-1).name, /^Narvik/);
+  assert.equal(mixed.payload.stops.find(x => x.code === 'Bdn').departure.time, '06:11');
+  const broken = createSjTimetable(async () => { throw Error('offline'); }, () => now);
+  const fallback = await broken({ train:'93' });
+  assert.equal(fallback.payload.source, 'Samtrafiken');
+  assert.equal(fallback.payload.updatedAt, null);
+  assert.equal(fallback.payload.stops[0].departure.time, '14:48');
+  const future = await broken({ train:'94', date:'2027-03-01' });
+  assert.equal(future.status, 200);
+  assert.equal(future.payload.source, 'Samtrafiken');
 });
