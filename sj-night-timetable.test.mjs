@@ -96,3 +96,16 @@ test('extends only the confirmed cross-border route and uses Samtrafiken during 
   assert.equal(future.status, 200);
   assert.equal(future.payload.source, 'Samtrafiken');
 });
+
+test('offers both northbound portions when Narvik and Lule� run on the same day', async () => {
+  const lookup = createSjTimetable(async () => [{TrainAnnouncement: []}, {TrainStation: stations}], () => now);
+  const main = await lookup({ train:'94' });
+  assert.deepEqual(main.payload.branches, ['narvik', 'lulea']);
+  const lulea = await lookup({ train:'94', branch:'lulea' });
+  assert.equal(lulea.payload.branch, 'lulea');
+  assert.match(lulea.payload.stops.at(-1).name, /^Lule�/);
+  const onlyNarvik = await lookup({ train:'93', date:'2026-12-19', branch:'lulea' });
+  assert.equal(onlyNarvik.payload.branch, 'narvik');
+  assert.deepEqual(onlyNarvik.payload.branches, ['narvik']);
+  assert.equal((await lookup({ train:'94', branch:'bergen' })).status, 400);
+});
