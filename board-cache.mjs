@@ -1,3 +1,4 @@
+import {trackModule} from './memory-stats.mjs';
 import {createHash} from 'node:crypto';
 import {initKKStore} from './kk-store.mjs';
 import {initConnections} from './connections-store.mjs';
@@ -157,3 +158,4 @@ export async function deleteBoardSettings(page,revision){
  const row=db.pool?(await db.pool.query(sql,[page,revision])).rows[0]:db.sqlite.prepare(sql.replace(/\$\d/g,'?')).get(page,revision);
  if(!row){const e=Error('Dit bord is ondertussen gewijzigd. Herlaad de pagina voordat je het verwijdert.');e.status=409;throw e;}
 }
+trackModule('board-cache',()=>({cacheWrites}));

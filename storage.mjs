@@ -1,3 +1,4 @@
+import {trackModule} from './memory-stats.mjs';
 import {initBoardCache,cleanupHistory,retentionPolicy} from './board-cache.mjs';
 import {initJourneys,recordJourneyMeasurements} from "./journeys.mjs";
 import {recordWatchlistJourneys} from "./watchlist-journeys.mjs";
@@ -914,3 +915,4 @@ async function platformReady(){if(!platformSchema)platformSchema=platformQuery('
 async function readPlatformEdit(key){await platformReady();const row=(await platformQuery('SELECT * FROM platform_edits WHERE station_key=$1',[key]))[0];return row?{...JSON.parse(row.payload),revision:row.revision}:null;}
 export async function listPlatformEdits(){await platformReady();const rows=await platformQuery('SELECT station_key FROM station_platform_layouts UNION SELECT station_key FROM platform_edits ORDER BY station_key');return Promise.all(rows.map(async row=>{const l=await getStationPlatformLayout(row.station_key);return {...l,name:l.name||l.station,revision:l.revision||0,groups:l.groups||l.platformGroups.map(tracks=>({tracks,kind:'opposite',route:'Geen bijzonderheden',minutes:'',notes:'',pockets:[]}))};}));}
 export async function savePlatformEdit(value,revision){await platformReady();const rows=await platformQuery('INSERT INTO platform_edits(station_key,revision,payload) VALUES($1,1,$2) ON CONFLICT(station_key) DO UPDATE SET revision=platform_edits.revision+1,payload=excluded.payload WHERE platform_edits.revision=$3 RETURNING revision',[value.stationKey,JSON.stringify(value),revision]);if(!rows.length){const e=Error('Deze indeling is intussen gewijzigd. Herlaad de pagina.');e.status=409;throw e;}return{...value,revision:rows[0].revision};}
+trackModule('storage',()=>({legacyStateCache,poolWaiting:pool?.waitingCount||0,poolTotal:pool?.totalCount||0}));

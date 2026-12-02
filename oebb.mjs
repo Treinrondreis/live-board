@@ -1,3 +1,4 @@
+import {trackModule} from './memory-stats.mjs';
 import {createClient} from 'hafas-client';
 import {profile} from 'hafas-client/p/oebb/index.js';
 import {saveBoardCache,loadBoardCache} from './board-cache.mjs';
@@ -25,3 +26,4 @@ export function oebbPayload(page,now=Date.now()){
  const fern=r=>/^(NJ|EN|RJ|RJX|ICE|IC|EC|D)$/.test(r.category),night=rows.filter(r=>/^(NJ|EN)$/.test(r.category));
  return {page,station:oebbStations[page].name,title:'Vertrektijden '+oebbStations[page].name,country:'AT',source:'OEBB · Scotty',lastScanAt:saved?new Date(saved.at).toISOString():null,status:stale?'stale':oebbState.status,notice:stale?'Actuele ÖBB-gegevens zijn tijdelijk niet beschikbaar.':'',quick:[{id:'nightjet',label:'Nightjet / EuroNight',count:night.length,trains:night.slice(0,8)}],departures:{all:rows,fernverkehr:rows.filter(fern),regional:rows.filter(r=>!fern(r))}};
 }
+trackModule('oebb',()=>({cache}));

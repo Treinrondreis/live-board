@@ -1,3 +1,4 @@
+import {trackModule} from './memory-stats.mjs';
 import {readFile} from 'node:fs/promises';
 import {XMLParser} from 'fast-xml-parser';
 import {adminAuthenticated} from './admin-security.mjs';
@@ -126,3 +127,4 @@ export async function handleAppCms(req,res,url){
   json(res,404,{error:'Niet gevonden.'});
  }catch(e){json(res,e.status||400,{error:e.message});}return true;
 }
+trackModule('app-cms',()=>({cache,pending,retryAfter}));

@@ -1,3 +1,4 @@
+import {trackModule} from './memory-stats.mjs';
 import {recordJourneySnapshot,selectedJourney} from './journeys.mjs';
 import {swissQuick} from './swiss-directions.mjs';
 import {saveBoardCache,loadBoardCache} from './board-cache.mjs';
@@ -142,3 +143,4 @@ export function swissPayload(page,now=Date.now(),raw=false){
   const fern=r=>r.transportMode!=='water'&&/^(IC|ICE|EC|ECE|IR|TGV|RJ|RJX|NJ|EN|PE|BEX|GEX)$/.test(r.category);
   return {title:'Vertrektijden '+swissStations[page].name,country:swissStations[page].country,source:'OJP',notice:swissStations[page].notice||'',lastScanAt:state.lastSuccessAt,status:!saved?state.status:stale?'stale':state.status,quick:swissQuick(page,mergeSwissRows(rows)),departures:{all:mergeSwissRows(rows),fernverkehr:mergeSwissRows(rows.filter(fern)),regional:mergeSwissRows(rows.filter(r=>!fern(r)))}};
 }
+trackModule('swiss',()=>({cache}));

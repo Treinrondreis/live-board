@@ -1,3 +1,4 @@
+import {trackModule} from './memory-stats.mjs';
 import {unzipSync,strFromU8} from 'fflate';
 import GTFS from 'gtfs-realtime-bindings';
 import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads';
@@ -79,3 +80,4 @@ export function internationalPayload(page,base=null,now=Date.now()){
  return {...base,title:base?.title||'Vertrektijden '+spanishStations[page].name,country:spanishStations[page]?'ES':base?.country||'FR',source:[base?.source,...sources].filter(Boolean).join(' + '),lastScanAt:[base?.lastScanAt,...sources.map(s=>internationalState[s].lastRealtimeAt)].filter(Boolean).sort().at(-1)||null,status:ready&&(!base||base.status==='ready')?'ready':'partial',notice,quick:base?.quick||[],departures:{all,fernverkehr:all.filter(fern),regional:all.filter(r=>!fern(r))}};
 }
 if(!isMainThread&&workerData?.internationalBytes)parentPort.postMessage(parseInternational(workerData.source,workerData.internationalBytes,workerData.now));
+trackModule('international',()=>({plans:[...cache.values()].map(s=>s.plan?.rows||[]),live:[...cache.values()].map(s=>s.live?.entity||[])}));

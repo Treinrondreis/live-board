@@ -1,3 +1,4 @@
+import {trackModule} from './memory-stats.mjs';
 import {saveBoardCache,loadBoardCache} from './board-cache.mjs';
 import {recordObservations} from './storage.mjs';
 export const norwegianStations={narvik:{name:'Narvik',id:'NSR:StopPlace:62318'},oslo:{name:'Oslo S',id:'NSR:StopPlace:59872'},bergen:{name:'Bergen',id:'NSR:StopPlace:59983'},voss:{name:'Voss',id:'NSR:StopPlace:59958'},myrdal:{name:'Myrdal',id:'NSR:StopPlace:222'},trondheim:{name:'Trondheim S',id:'NSR:StopPlace:59977'},stavanger:{name:'Stavanger',id:'NSR:StopPlace:61291'}};
@@ -44,3 +45,4 @@ export function norwegianPayload(page,now=Date.now()){
   const fern=r=>/^(F\d|SJ)/.test(r.category)||['longDistance','international','nightRail'].includes(r.transportSubmode);
   return {title:'Vertrektijden '+norwegianStations[page].name,country:'NO',source:'Entur',lastScanAt:state.lastSuccessAt,status:stale?'stale':state.status,quick:[],departures:{all:rows,fernverkehr:rows.filter(fern),regional:rows.filter(r=>!fern(r))}};
 }
+trackModule('entur',()=>({cache}));

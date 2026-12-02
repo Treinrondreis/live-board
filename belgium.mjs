@@ -1,3 +1,4 @@
+import {trackModule} from './memory-stats.mjs';
 import {belgianIcePlans,archiveBelgianIce} from './belgian-journeys.mjs';
 import {saveBoardCache,loadBoardCache} from './board-cache.mjs';
 import {unzipSync,strFromU8} from 'fflate';
@@ -116,3 +117,4 @@ export function belgianPayload(page){
   return {title:'Vertrektijden '+belgianStations[page].name,country:'BE',source:'NMBS / Belgian Mobility',lastScanAt:belgiumState.lastRealtimeAt,quick:[],departures:{all:rows,fernverkehr:rows.filter(fern),regional:rows.filter(r=>!fern(r))},status:belgiumState.status,warnings:belgiumState.error?[belgiumState.error]:[]};
 }
 if(!isMainThread&&workerData?.bytes)parentPort.postMessage(parsePlan(workerData.bytes,workerData.now));
+trackModule('belgium',()=>({planRows:plan?.rows||[],planStops:plan?.stops||[],iceJourneys:plan?.iceJourneys||[],live:live?.entity||live||[]}));

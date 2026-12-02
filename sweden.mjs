@@ -1,3 +1,4 @@
+import {trackModule} from './memory-stats.mjs';
 import {saveBoardCache,loadBoardCache} from './board-cache.mjs';
 import {recordObservations} from './storage.mjs';
 import {swedishHistoryState,startSwedishRealizations} from './swedish-realizations.mjs';
@@ -53,3 +54,4 @@ export function swedishPayload(page,now=Date.now()){
  const fern=r=>/snabbtåg|nattåg|intercity|eurocity|x2000|x 2000/i.test(r.category);
  return {title:'Vertrektijden '+swedishStations[page].name,country:'SE',source:'TRAFIKVERKET',lastScanAt:saved?new Date(saved.at).toISOString():null,status:stale?'stale':swedenState.status,quick:[],departures:{all:rows,fernverkehr:rows.filter(fern),regional:rows.filter(r=>!fern(r))}};
 }
+trackModule('sweden',()=>({cache,stations}));
