@@ -1117,7 +1117,7 @@ const server=http.createServer(async(req,res)=>{
   try{
     const url=new URL(req.url,`http://${req.headers.host}`);
     if(req.method==="GET"&&url.pathname==="/api/sj-night-timetable"){
-      const result=await sjTimetable({train:url.searchParams.get("train"),date:url.searchParams.get("date")});
+      const result=await sjTimetable({train:url.searchParams.get("train"),date:url.searchParams.get("date"),branch:url.searchParams.get("branch")});
       res.setHeader("Cache-Control","no-store");
       return sendJson(res,result.status,result.payload);
     }
