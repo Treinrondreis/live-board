@@ -49,6 +49,27 @@ test('Nightjet combined numbers retain source identity and cancelled measurement
   r=await readTrainReport(q,{group:'berlin-east',source:'DB'},now);assert.equal(r.rows[0].cells[0].status,'unknown');sqlite.close();
 });
 
+test('Nightjet 40490 shows train 420 measurements in NDOV at the selected Dutch station',async()=>{
+  const {sqlite,q}=database();await initAnalytics({sqlite});
+  const stop={...event,category:'NJ',station:'Utrecht Centraal'};
+  await recordStopSummaries([
+    {...stop,number:'420',source:'NDOV',delay:37},
+    {...stop,number:'40490',source:'NDOV',delay:2,observedAt:stop.observedAt+60000},
+    {...stop,number:'420',source:'DB',delay:9},
+    {...stop,number:'490',source:'DB',delay:15}
+  ]);
+  const filters={group:'nightjet-west',station:'Utrecht Centraal'};
+  let report=await readTrainReport(q,filters,now);
+  let cell=report.rows[0].cells[0];
+  assert.deepEqual([cell.number,cell.observedNumber,cell.source,cell.delay],['40490','420','NDOV',37]);
+  report=await readTrainReport(q,{...filters,source:'DB'},now);
+  cell=report.rows[0].cells[0];
+  assert.deepEqual([cell.number,cell.observedNumber,cell.source,cell.delay],['40490',undefined,'DB',15]);
+  report=await readTrainReport(q,{...filters,station:'Amsterdam Centraal'},now);
+  assert.equal(report.rows[0].cells[0].status,'unknown');
+  sqlite.close();
+});
+
 test('full journey arrivals are read without promoting timetable-only fields to measurements',async()=>{
  const {sqlite,q}=database();await initAnalytics({sqlite});
  const planned=Date.parse('2026-11-06T17:00:00Z'),at=planned+9*60000;
