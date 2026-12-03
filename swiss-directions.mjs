@@ -3,6 +3,7 @@ const aliases={Duitsland:['Basel Bad Bf','Freiburg(Breisgau) Hbf','Karlsruhe Hbf
 const d=(label,target=label,options={})=>({label,target,...options});
 const noGex={excludeBrand:'GEX'},boat={mode:'water'};
 export const swissDirections={
+ 'arth-goldau':[d('Zürich'),d('Luzern'),d('Lugano'),d('Locarno'),d('Göschenen (oude Gotthardroute)','Göschenen'),d('St. Gallen')],
  'basel-sbb':[d('Köln (en verder)','Köln'),d('Frankfurt Hbf','Frankfurt'),d('Interlaken'),d('Chur'),d('Bern'),d('Zürich (IC of IR)','Zürich',{categories:['IC','IR']})],
  'interlaken-ost':[d('Luzern'),d('Duitsland'),d('Montreux'),d('Boot richting Brienz','Brienz',boat)],
  visp:[d('Zermatt'),d('Bern'),d('Basel'),d('Lausanne')],
