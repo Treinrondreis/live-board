@@ -10,7 +10,7 @@ function localTime(date,minutes){
  for(let i=0;i<3;i++){const p=Object.fromEntries(wallFormat.formatToParts(result).map(x=>[x.type,x.value]));result+=wall-Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute);}
  return result;
 }
-export function parseDutchPlan(bytes,stations,now=Date.now()){
+export function parseDutchPlan(bytes,stations,now=Date.now(),options={}){
  const files=unzipSync(bytes,{filter:f=>['delivery.dat','footnote.dat','stations.dat','timetbls.dat'].includes(f.name)&&f.originalSize<100*1024*1024});
  const read=f=>{if(!files[f])throw Error('IFF ontbreekt: '+f);return new TextDecoder('windows-1252').decode(files[f]);};
  const fields=read('delivery.dat').trim().split(','),date=s=>s.slice(4,8)+'-'+s.slice(2,4)+'-'+s.slice(0,2),start=date(fields[1]),end=date(fields[2]);
@@ -18,11 +18,12 @@ export function parseDutchPlan(bytes,stations,now=Date.now()){
  const names=new Map(read('stations.dat').split(/[\r\n]+/).filter(l=>l&&!l.startsWith('@')).map(l=>{const f=l.split(',');return [f[1].trim().toUpperCase(),f.at(-1).trim()];}));
  const countries=new Map(read('stations.dat').split(/[\r\n]+/).filter(l=>l&&!l.startsWith('@')).map(l=>{const f=l.split(',');return [f[1].trim().toUpperCase(),f[4].trim()];}));
  const selected=new Map(stations.map(s=>[s.code.toUpperCase(),s.name])),rows=[],iceJourneys=[];
- const firstDate=dayKey(now-86400000),lastDate=dayKey(now+2*86400000);
+ const firstDate=options.firstDate||dayKey(now-86400000),lastDate=options.lastDate||dayKey(now+2*86400000);
  for(const block of read('timetbls.dat').split('#').slice(1)){
   const lines=block.split(/[\r\n]+/).filter(Boolean),records=prefix=>lines.filter(l=>l[0]===prefix).map(l=>l.slice(1).split(',').map(s=>s.trim()));
-  if(!lines.some(l=>['>','+','.'].includes(l[0])&&selected.has(l.slice(1).split(',')[0].trim().toUpperCase())))continue;
+  if(!lines.some(l=>['>','+','.','<'].includes(l[0])&&selected.has(l.slice(1).split(',')[0].trim().toUpperCase())))continue;
   const services=records('%'),running=records('-'),categories=records('&');
+  if(options.iceOnly&&!categories.some(c=>c[0]==='ICE'))continue;
   for(let day=Date.parse(firstDate);day<=Date.parse(lastDate);day+=86400000){
    const serviceDate=new Date(day).toISOString().slice(0,10);if(serviceDate<start||serviceDate>end)continue;
    const index=Math.round((day-Date.parse(start))/86400000),active=n=>notes.get(n)?.[index]==='1';
@@ -33,17 +34,17 @@ export function parseDutchPlan(bytes,stations,now=Date.now()){
     if(['>','+','.','<'].includes(line[0])){
      const [code,...times]=line.slice(1).split(',').map(s=>s.trim());
      const arrival=line[0]==='>'?null:time(times[0]),departure=line[0]==='<'?null:line[0]==='.'?arrival:time(times.at(-1));
-     current={code:code.toUpperCase(),arrival,departure,track:''};stops.push(current);
+     current={code:code.toUpperCase(),arrival,departure,track:'',callType:line[0]};stops.push(current);
     }else if(line[0]==='?'&&current){const [,track,note]=line.slice(1).split(',').map(s=>s.trim());if(active(note))current.track=track;}
    }
    for(const service of services){
     const first=Number(service[3])-1,last=Number(service[4])-1;
     if(!categories.some(c=>c[0]==='ICE'&&Number(c[1])<=last+1&&Number(c[2])>=first+1))continue;
-    const journeyStops=stops.slice(first,last+1).map((s,i)=>({...s,name:names.get(s.code)||s.code,country:countries.get(s.code)||'',ordinal:first+i+1}));
+    const journeyStops=stops.slice(first,last+1).map((s,i)=>({...s,name:names.get(s.code)||s.code,country:countries.get(s.code)||'',ordinal:first+i+1,active:running.some(r=>active(r[0])&&first+i+1>=+r[1]&&first+i+1<=+r[2]),category:categories.find(c=>first+i+1>=+c[1]&&first+i+1<=+c[2])?.[0]||''}));
     if(!journeyStops.some(s=>s.country==='NL')||!running.some(r=>active(r[0])&&Number(r[1])<=last+1&&Number(r[2])>=first+1))continue;
     iceJourneys.push({id:`${serviceDate}|${Number(service[1])}`,number:String(Number(service[1])),serviceDate,from:journeyStops[0]?.name,to:journeyStops.at(-1)?.name,stops:journeyStops});
    }
-   for(let i=0;i<stops.length;i++){
+   for(let i=0;!options.iceOnly&&i<stops.length;i++){
     const stop=stops[i],ordinal=i+1;
     if(!selected.has(stop.code)||!stop.departure||!running.some(r=>active(r[0])&&ordinal>=+r[1]&&ordinal<=+r[2]))continue;
     const service=services.find(s=>ordinal>=+s[3]&&ordinal<+s[4]);if(!service)continue;
@@ -54,7 +55,7 @@ export function parseDutchPlan(bytes,stations,now=Date.now()){
    }
   }
  }
- return {rows,iceJourneys,validThrough:lastDate,loadedAt:now};
+ return {rows,iceJourneys,validThrough:lastDate,loadedAt:now,feedStart:start,feedEnd:end};
 }
 let plan=null,busy=false;
 export const nlPlanningState={status:'starting',count:0,lastSuccessAt:null,error:null};
@@ -70,9 +71,16 @@ export async function refreshDutchPlan(stations){
 export function startDutchPlan(stations){void refreshDutchPlan(stations);setInterval(()=>void refreshDutchPlan(stations),6*3600000).unref();}
 export function dutchPlannedRows(station,now=Date.now()){return (plan?.rows||[]).filter(r=>r.observedAt===station&&r.plannedTimestamp>=now-600000&&r.plannedTimestamp<now+86400000);}
 export function dutchIceJourneys(){return plan?.iceJourneys||[];}
+export function dutchBerlinPlan(){return plan?.berlinTimetable||null;}
 export function combineDutchRows(planned,realtime,now=Date.now()){
  const same=(a,b)=>String(a.number)===String(b.number)&&a.serviceDate===b.serviceDate&&Math.abs(a.plannedTimestamp-b.plannedTimestamp)<3*3600000;
  return [...planned.filter(p=>!realtime.some(r=>same(p,r))),...realtime.filter(r=>!r.departed&&!r.notBoardable&&(r.cancelled?r.plannedTimestamp:r.expectedTimestamp)>=now-600000).map(r=>{const base=planned.find(p=>same(p,r));return base?{...base,...r,futureRoute:r.futureRoute?.length?r.futureRoute:base.futureRoute}:r;})];
 }
-if(!isMainThread&&workerData?.stations)parentPort.postMessage(parseDutchPlan(workerData.bytes,workerData.stations,workerData.now));
+if(!isMainThread&&workerData?.stations){
+ const result=parseDutchPlan(workerData.bytes,workerData.stations,workerData.now);
+ const firstDate=dayKey(workerData.now-86400000),lastDate=dayKey(workerData.now+30*86400000);
+ const berlin=parseDutchPlan(workerData.bytes,[{code:'HGL',name:'Hengelo'}],workerData.now,{firstDate,lastDate,iceOnly:true});
+ result.berlinTimetable={journeys:berlin.iceJourneys,loadedAt:workerData.now,min:[firstDate,berlin.feedStart].sort().at(-1),max:[lastDate,berlin.feedEnd].sort()[0]};
+ parentPort.postMessage(result);
+}
 trackModule('nl-planning',()=>({plan:plan||[]}));
