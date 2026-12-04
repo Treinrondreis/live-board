@@ -14,11 +14,16 @@ function fixture(){
 }
 const parsed=parseDutchPlan(fixture(),[{code:'HGL',name:'Hengelo Test'}],now,{firstDate:'2026-10-27',lastDate:'2026-11-20',iceOnly:true});
 const plan={journeys:parsed.iceJourneys,loadedAt:now,min:'2026-10-27',max:'2026-11-20'};
-test('all ICE calls, arbitrary numbers, sorted by Hengelo time; passing trains excluded',()=>{
+test('default shows eastbound ICE calls only; passing trains excluded',()=>{
  const r=iceBerlinTimetable(plan,{date:'2026-10-27',now});assert.equal(r.status,200);
- assert.deepEqual(r.payload.trains.map(t=>t.number),['99902','99901']);
+ assert.deepEqual(r.payload.trains.map(t=>t.number),['99901']);
  assert.deepEqual(r.payload.stations.map(s=>s.code),['ASD','HGL','BER']);
  assert.equal(r.payload.trains[0].stops.at(-1).departure,null);
+});
+test('legacy combined links show only the default direction',()=>{
+ const r=iceBerlinTimetable(plan,{date:'2026-10-27',direction:'all',now});
+ assert.equal(r.payload.direction,'berlin');
+ assert.deepEqual(r.payload.trains.map(t=>t.direction),['berlin']);
 });
 test('direction and future date use active IFF calendar, not just next two days',()=>{
  const r=iceBerlinTimetable(plan,{date:'2026-11-20',direction:'amsterdam',now});
