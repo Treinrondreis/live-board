@@ -1118,7 +1118,9 @@ const server=http.createServer(async(req,res)=>{
   try{
     const url=new URL(req.url,`http://${req.headers.host}`);
     if(req.method==="GET"&&url.pathname==="/api/ice-berlin-timetable"){
-      const result=iceBerlinTimetable(dutchBerlinPlan(),{date:url.searchParams.get('date')||undefined,direction:url.searchParams.get('direction')||undefined});
+      let result;
+      try{result=iceBerlinTimetable(await dutchBerlinPlan(url.searchParams.get('date')),{date:url.searchParams.get('date')||undefined,direction:url.searchParams.get('direction')||undefined});}
+      catch{result={status:503,payload:{error:'De NDOV-dienstregeling wordt verwerkt. Probeer het over een ogenblik opnieuw.'}};}
       res.setHeader('Cache-Control','no-store');
       return sendJson(res,result.status,result.payload);
     }
