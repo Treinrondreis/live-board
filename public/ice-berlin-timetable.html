@@ -5,8 +5,26 @@
 <title>Dienstregeling ICE Amsterdam – Berlijn</title>
 <link rel="stylesheet" href="/koeln-embed.css">
 <style>
-[hidden]{display:none!important}.board-head{flex-wrap:wrap}.controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 14px;background:var(--soft)}.controls label{display:flex;align-items:center;gap:6px;font-size:13px}.controls input,.controls select{font:inherit;color:inherit;background:white;border:1px solid var(--line);border-radius:4px;padding:6px}.scroll{overflow:auto;max-height:75vh}.table{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}.table th,.table td{padding:10px 14px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:left;background:white}.table thead th{position:sticky;top:0;z-index:2;vertical-align:top;color:var(--blue)}.table .station{position:sticky;left:0;z-index:1;min-width:170px}.table thead .station{z-index:3}.table .alternate>*{background:var(--soft)}.table .hengelo>*{background:#e2edf8;font-weight:700}.table small{display:block;font-size:11px;font-weight:400;white-space:normal;min-width:105px;max-width:150px}.status-line{padding:10px 14px;margin:0;font-size:13px}:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
-.table .event{font-size:12px;color:var(--muted);font-weight:400}.table tbody td,.table .event{padding-top:5px;padding-bottom:5px}.table .arrival>*:not(.station){border-bottom:0}.table caption{text-align:left}
+[hidden]{display:none!important}
+.board{container-type:inline-size}
+.board-head{flex-wrap:wrap;padding:10px 12px}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:8px 12px;background:var(--soft)}
+.controls label{display:flex;align-items:center;gap:6px;font-size:13px}
+.controls input,.controls select{font:inherit;color:inherit;background:white;border:1px solid var(--line);border-radius:4px;padding:5px}
+.table{width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:clamp(9px,2.7cqw,14px)}
+.station-col{width:25%}.event-col{width:4%}
+.table th,.table td{padding:3px 2px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+.table .station{text-align:left;padding-left:10px;white-space:normal;overflow-wrap:anywhere;font-size:clamp(10px,2.7cqw,14px)}
+.table thead th{padding-top:6px;padding-bottom:6px;color:var(--blue)}
+.table thead span{display:block}.table thead span:first-child{font-size:.8em;font-weight:400}
+.table .alternate>*{background:var(--soft)}.table .hengelo>*{background:#e2edf8;font-weight:700}
+.table .event{color:var(--muted);font-size:.85em;font-weight:400}
+.table .arrival>*:not(.station){border-bottom:0}
+.status-line{padding:7px 12px;margin:0;font-size:11px}
+.caption{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.board-footer{padding:7px 12px}.board-footer:has(button[hidden]){display:none}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+@media(max-width:480px){.table .station{padding-left:5px}.table th,.table td{padding-inline:1px}.controls{gap:7px;padding:7px}.controls label{font-size:12px}.board-head h2{font-size:18px}.live{font-size:10px}}
 </style>
 <script defer src="/ice-berlin-timetable.js"></script>
 </head>
@@ -17,7 +35,8 @@
 <label>Richting <select id="direction"><option value="berlin">Richting Berlijn</option><option value="amsterdam">Richting Amsterdam</option></select></label>
 </div>
 <p class="status-line" id="status" role="status">Dienstregeling ophalen…</p>
-<div class="scroll" tabindex="0" role="region" aria-label="Dienstregeling, horizontaal en verticaal schuifbaar"><table class="table" id="timetable" hidden><caption class="status-line">Alle ICE-treinen met een stop in Hengelo, op volgorde van tijd in Hengelo</caption><thead></thead><tbody></tbody></table></div>
+<div><table class="table" id="timetable" hidden><caption class="caption">Alle ICE-treinen met een stop in Hengelo, op volgorde van tijd in Hengelo</caption><thead></thead><tbody></tbody></table></div>
+<footer class="board-footer"><button class="primary" id="more" type="button" aria-controls="timetable" aria-expanded="false" hidden>Toon alle haltes</button></footer>
 <p class="status-line" id="details"></p>
 <noscript><p class="status-line">Schakel JavaScript in om de dienstregeling te bekijken.</p></noscript>
 </main></body></html>
