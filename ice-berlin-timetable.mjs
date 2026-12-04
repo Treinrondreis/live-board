@@ -13,7 +13,13 @@ export function iceBerlinTimetable(plan,{date=day(Date.now()),direction='berlin'
   const stops=j.stops.filter(s=>s.active!==false&&s.callType!=='.'&&(s.arrival||s.departure));
   const h=stops.find(s=>s.code==='HGL');
   if(!h||h.category!=='ICE')continue;
-  const heading=stops[0]?.country==='NL'?'berlin':'amsterdam';
+  // A shortened westbound service can start at Hengelo, also in NL. Determine
+  // which side of Hengelo contains the Dutch west corridor, not the origin country.
+  const hIndex=stops.indexOf(h),westIndex=stops.findIndex(s=>['ASD','HVS','AMF','APD','DV'].includes(s.code));
+  const heading=westIndex>=0?(westIndex<hIndex?'berlin':'amsterdam'):
+   stops.slice(0,hIndex).some(s=>s.country&&s.country!=='NL')?'amsterdam':
+   stops.slice(hIndex+1).some(s=>s.country&&s.country!=='NL')?'berlin':
+   hIndex===0&&stops.length>1?'amsterdam':'berlin';
   if(direction!==heading)continue;
   const id=[j.number,h.departure||h.arrival].join('|');if(seen.has(id))continue;seen.add(id);
   trains.push({number:j.number,direction:heading,from:stops[0].name,to:stops.at(-1).name,sortTime:h.departure||h.arrival,stops});
