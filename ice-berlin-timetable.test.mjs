@@ -25,6 +25,15 @@ test('legacy combined links show only the default direction',()=>{
  assert.equal(r.payload.direction,'berlin');
  assert.deepEqual(r.payload.trains.map(t=>t.direction),['berlin']);
 });
+test('shortened services Hengelo–Amsterdam and Amsterdam–Hengelo keep their direction',()=>{
+ const west=structuredClone(plan.journeys.find(j=>j.number==='99902'&&j.serviceDate==='2026-10-27'));
+ west.stops=west.stops.filter(s=>s.country==='NL');
+ const east=structuredClone(plan.journeys.find(j=>j.number==='99901'&&j.serviceDate==='2026-10-27'));
+ east.stops=east.stops.filter(s=>s.country==='NL');
+ const shortened={...plan,journeys:[west,east]};
+ assert.deepEqual(iceBerlinTimetable(shortened,{date:'2026-10-27',direction:'amsterdam',now}).payload.trains.map(t=>t.number),['99902']);
+ assert.deepEqual(iceBerlinTimetable(shortened,{date:'2026-10-27',direction:'berlin',now}).payload.trains.map(t=>t.number),['99901']);
+});
 test('direction and future date use active IFF calendar, not just next two days',()=>{
  const r=iceBerlinTimetable(plan,{date:'2026-11-20',direction:'amsterdam',now});
  assert.equal(r.status,200);assert.deepEqual(r.payload.trains.map(t=>t.number),['99902']);
