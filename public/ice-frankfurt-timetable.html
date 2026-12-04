@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dienstregeling ICE Amsterdam – Frankfurt / München</title>
+<link rel="stylesheet" href="/koeln-embed.css">
+<link rel="stylesheet" href="/ice-timetable.css">
+<script defer src="/ice-timetable.js"></script>
+</head>
+<body data-corridor="frankfurt"><main class="board">
+<header class="board-head"><h2>ICE Amsterdam – Frankfurt / München</h2><span class="live">NDOV · Dienstregeling</span></header>
+<div class="controls">
+<label>Reisdatum <input type="date" id="date" required></label>
+<label>Richting <select id="direction"><option value="frankfurt">Richting Frankfurt / München</option><option value="amsterdam">Richting Amsterdam</option></select></label>
+</div>
+<p class="status-line" id="status" role="status">Dienstregeling ophalen…</p>
+<div><table class="table" id="timetable" hidden><caption class="caption">ICE Nederland – Frankfurt / München, op volgorde van tijd in Nederland</caption><thead></thead><tbody></tbody></table></div>
+<footer class="board-footer"><button class="primary" id="more" type="button" aria-controls="timetable" aria-expanded="false" hidden>Toon alle haltes</button></footer>
+<p class="status-line" id="details"></p>
+<noscript><p class="status-line">Schakel JavaScript in om de dienstregeling te bekijken.</p></noscript>
+</main></body></html>
