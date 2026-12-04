@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import {buildSwissTimetable,compressBusColumns,createSwissTimetable} from './swiss-timetable.mjs';
+import {parseSwissTimetable,swissTimetableRequest,swissTimetableSources,createSwissTimetableSource} from './swiss-timetable-source.mjs';
+const date='2027-07-15',now=Date.parse('2026-12-04T12:00:00Z'),time=(h,m=0)=>Date.parse(date+'T'+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':00+02:00');
+const stop=(code,h,m=0)=>({code:'ch:1:sloid:'+code,name:'Halte '+code,arrival:time(h,m),departure:time(h,m+1)});
+const trip=(mode,line,stops,id='test')=>({mode,line,number:'123',stops,id,cancelled:false});
+const snap=trips=>({at:now,date,trips});
+const columns=Array.from({length:8},(_,i)=>({at:time(6+i),values:[time(6+i),time(6+i,20)],cancelled:false}));
+assert.equal(compressBusColumns(columns).length,3);assert.equal(compressBusColumns(columns)[1].count,6);assert.equal(compressBusColumns(columns)[0],columns[0]);assert.equal(compressBusColumns(columns).at(-1),columns.at(-1));
+const irregular=columns.map(x=>({...x,values:[...x.values]}));irregular[3].values[1]+=60000;assert.ok(compressBusColumns(irregular).some(x=>x===irregular[3]));
+const canceled=columns.map(x=>({...x}));canceled[3].cancelled=true;assert.ok(compressBusColumns(canceled).some(x=>x===canceled[3]));
+const bus=trip('bus','230',[stop('76371',8),stop('76370',8,2),stop('7507',8,15),stop('76318',8,28)]);
+const busResult=buildSwissTimetable('bus230',date,'out',[snap([bus,trip('bus','231',bus.stops)])]);assert.equal(busResult.tripCount,1);assert.deepEqual(busResult.rows.map(x=>x.code),['76371','76370','7507','76318'].map(x=>'ch:1:sloid:'+x));assert.deepEqual(busResult.rows.map(x=>x.kind),['departure','departure','departure','arrival']);
+const boat=trip('water','B',[stop('8370',10),stop('8376',11)]),early=trip('rail','IR',[stop('8305',11,4),stop('5000',12,34)],'early'),good=trip('rail','IR',[stop('8305',11,14),stop('5000',12,44)],'good');
+const connection=buildSwissTimetable('brienzersee',date,'out',[snap([boat]),snap([early,good])],10);assert.equal(connection.columns[0].values[3],good.stops[0].departure);assert.equal(connection.columns[0].values[2],15);
+const missing=buildSwissTimetable('brienzersee',date,'out',[snap([boat]),snap([{...good,cancelled:true}])]);assert.equal(missing.columns[0].train,null);
+const reverseBoat=trip('water','B',[stop('8376',14),stop('8370',15)]),reverseTrain=trip('rail','IR',[stop('5000',12),stop('8305',13,45)]);
+const reverse=buildSwissTimetable('brienzersee',date,'back',[snap([reverseBoat]),snap([reverseTrain])]);assert.equal(reverse.columns[0].values[2],16);assert.equal(reverse.rows[0].name,'Luzern');
+assert.equal((await createSwissTimetable(async()=>{throw Error('offline');})({route:'bus230',date})).status,503);assert.equal((await createSwissTimetable(async()=>snap([]))({route:'bus230',date:'2027-02-30'})).status,400);
+const call=(code,order,t)=>'<CallAtStop><StopPointRef>ch:1:sloid:'+code+':1</StopPointRef><StopPointName><Text>Fictieve halte</Text></StopPointName><Order>'+order+'</Order><ServiceArrival><TimetabledTime>'+t+'</TimetabledTime></ServiceArrival><ServiceDeparture><TimetabledTime>'+t+'</TimetabledTime></ServiceDeparture></CallAtStop>';
+const xml='<OJP><OJPResponse><ServiceDelivery><OJPStopEventDelivery><ResponseTimestamp>'+new Date(now).toISOString()+'</ResponseTimestamp><StopEventResult><StopEvent><ThisCall>'+call('76371',1,date+'T06:00:00Z')+'</ThisCall><OnwardCall>'+call('76318',2,date+'T06:30:00Z')+'</OnwardCall><Service><OperatingDayRef>'+date+'</OperatingDayRef><JourneyRef>fictief</JourneyRef><PublicCode>230</PublicCode><Mode><PtMode>bus</PtMode></Mode></Service></StopEvent></StopEventResult></OJPStopEventDelivery></ServiceDelivery></OJPResponse></OJP>';
+const arrivalVariant=xml.match(/<StopEventResult>.*<\/StopEventResult>/)[0].replace(/<ServiceDeparture>.*?<\/ServiceDeparture>/g,'');
+const departureOnly=xml.replace(/<ServiceArrival>.*?<\/ServiceArrival>/g,'').replace('</OJPStopEventDelivery>',arrivalVariant+'</OJPStopEventDelivery>');
+const merged=parseSwissTimetable(departureOnly,date,now);assert.equal(merged.trips.length,1);assert.ok(merged.trips[0].stops[0].arrival);assert.ok(merged.trips[0].stops[0].departure);
+assert.equal(parseSwissTimetable(xml,date,now).trips[0].stops[0].code,'ch:1:sloid:76371');assert.throws(()=>parseSwissTimetable(xml,date,now+600000));assert.throws(()=>parseSwissTimetable('<broken>',date,now));assert.throws(()=>parseSwissTimetable('<!DOCTYPE x>'+xml,date,now));
+assert.match(swissTimetableRequest(swissTimetableSources.bus,date,now),/2027-07-15T00:00:00\+02:00/);assert.match(swissTimetableRequest(swissTimetableSources.bus,'2027-01-15',now),/2027-01-15T00:00:00\+01:00/);
+let calls=0;const saved=new Map();const provider=createSwissTimetableSource({now:()=>now,key:()=>'fictional',load:async k=>saved.get(k),save:async(k,v)=>saved.set(k,structuredClone(v)),dailyLimit:1,fetcher:async()=>{calls++;return {ok:true,text:async()=>xml};}});
+await Promise.all([provider('bus',date),provider('bus',date)]);await provider('bus',date);assert.equal(calls,1);await assert.rejects(provider('thun',date),/Daglimiet/);
+const restored=createSwissTimetableSource({now:()=>now,key:()=>'fictional',load:async k=>saved.get(k),save:async()=>{},fetcher:async()=>{throw Error('must use cache');}});assert.equal((await restored('bus',date)).trips.length,1);
+console.log('Swiss timetable: patterns, exceptions, source validation, cache, quota and both connection directions passed');
+
+const requested=[];await createSwissTimetable(async(name)=>{requested.push(name);return snap([]);})({route:'brienzersee',date,direction:'back'});assert.deepEqual(requested,['brienzBoat','brienzRailArrival']);
+let attempts=0;const retry=createSwissTimetableSource({now:()=>now,key:()=>'fictional',load:async()=>null,save:async()=>{},dailyLimit:2,fetcher:async()=>{if(++attempts===1)throw Error('network');return {ok:true,text:async()=>xml};}});await retry('bus',date);assert.equal(attempts,2);
+
+assert.equal((await createSwissTimetable(async()=>snap([]))({route:'brienzersee',date})).payload.margin,5);

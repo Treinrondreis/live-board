@@ -1,3 +1,5 @@
+import {createSwissTimetableSource} from './swiss-timetable-source.mjs';
+import {createSwissTimetable} from './swiss-timetable.mjs';
 import {trackModule,memorySnapshot,startMemoryLog} from './memory-stats.mjs';
 import {arrivalSelector} from './arrival-collection.mjs';
 import {iceRadar} from './ice-radar.mjs';
@@ -1112,11 +1114,17 @@ function travellerLiveRows(){
 }
 const handleTravellers=createTravellersHandler(createTravellersService({measurements:travellerMeasurements,liveRows:travellerLiveRows}));
 
+const swissTimetable=createSwissTimetable(createSwissTimetableSource());
 const sjTimetable=createSjTimetable(requestSwedishData);
 const server=http.createServer(async(req,res)=>{
   enableCompression(req,res);
   try{
     const url=new URL(req.url,`http://${req.headers.host}`);
+    if(req.method==='GET'&&url.pathname==='/api/swiss-timetable'){
+      const result=await swissTimetable({route:url.searchParams.get('route'),date:url.searchParams.get('date')||undefined,direction:url.searchParams.get('direction')||undefined,margin:url.searchParams.get('margin')||5});
+      res.setHeader('Cache-Control','no-store');return sendJson(res,result.status,result.payload);
+    }
+    if(req.method==='GET'&&['/embed/bus-230-kandersteg','/embed/boot-interlaken-thun','/embed/boot-interlaken-brienz-luzern'].includes(url.pathname.replace(/\/$/,''))){return sendFile(res,path.join(publicDir,'swiss-timetable.html'));}
     if(req.method==="GET"&&["/api/ice-berlin-timetable","/api/ice-frankfurt-timetable"].includes(url.pathname)){
       const corridor=url.pathname.includes('frankfurt')?'frankfurt':'berlin';
       let result;
