@@ -31,3 +31,5 @@ console.log('Swiss timetable: patterns, exceptions, source validation, cache, qu
 
 const requested=[];await createSwissTimetable(async(name)=>{requested.push(name);return snap([]);})({route:'brienzersee',date,direction:'back'});assert.deepEqual(requested,['brienzBoat','brienzRailArrival']);
 let attempts=0;const retry=createSwissTimetableSource({now:()=>now,key:()=>'fictional',load:async()=>null,save:async()=>{},dailyLimit:2,fetcher:async()=>{if(++attempts===1)throw Error('network');return {ok:true,text:async()=>xml};}});await retry('bus',date);assert.equal(attempts,2);
+
+assert.equal((await createSwissTimetable(async()=>snap([]))({route:'brienzersee',date})).payload.margin,5);

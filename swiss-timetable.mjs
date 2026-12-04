@@ -27,7 +27,7 @@ export function compressBusColumns(columns){
   else{result.push(columns[i]);i++;}
  }result.push(columns[last]);return result;
 }
-export function buildSwissTimetable(route,date,direction,snapshots,margin=10){
+export function buildSwissTimetable(route,date,direction,snapshots,margin=5){
  const config=swissTimetableRoutes[route],back=direction==='back',ends=back?[...config.ends].reverse():config.ends;
  let trips=snapshots[0].trips.filter(t=>route==='bus230'?t.mode==='bus'&&t.line==='230':t.mode==='water').map(t=>trim(t,...ends,date)).filter(Boolean).sort((a,b)=>a.stops[0].departure-b.stops[0].departure);
  const common={route,date,direction,title:config.title,labels:config.labels,source:'OJP · dienstregeling',loadedAt:new Date(Math.min(...snapshots.map(s=>s.at))).toISOString()};
@@ -54,7 +54,7 @@ export function buildSwissTimetable(route,date,direction,snapshots,margin=10){
  return {...common,margin,rows,columns,tripCount:trips.length};
 }
 export function createSwissTimetable(getSource,{now=Date.now}={}){
- return async({route,date=swissDay(now()),direction='out',margin=10})=>{
+ return async({route,date=swissDay(now()),direction='out',margin=5})=>{
   margin=Number(margin);if(!swissTimetableRoutes[route]||!validSwissDay(date)||!['out','back'].includes(direction)||![5,10,15].includes(margin))return {status:400,payload:{error:'Kies een geldige route, datum en richting.'}};
   try{const snapshots=await Promise.all(swissTimetableRoutes[route].sources.map(s=>getSource(s==='brienzRail'&&direction==='back'?'brienzRailArrival':s,date)));return {status:200,payload:buildSwissTimetable(route,date,direction,snapshots,margin)};}
   catch{return {status:503,payload:{error:'De Zwitserse dienstregeling is tijdelijk niet beschikbaar. Probeer het later opnieuw.'}};}

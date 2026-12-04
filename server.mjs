@@ -1121,7 +1121,7 @@ const server=http.createServer(async(req,res)=>{
   try{
     const url=new URL(req.url,`http://${req.headers.host}`);
     if(req.method==='GET'&&url.pathname==='/api/swiss-timetable'){
-      const result=await swissTimetable({route:url.searchParams.get('route'),date:url.searchParams.get('date')||undefined,direction:url.searchParams.get('direction')||undefined,margin:url.searchParams.get('margin')||10});
+      const result=await swissTimetable({route:url.searchParams.get('route'),date:url.searchParams.get('date')||undefined,direction:url.searchParams.get('direction')||undefined,margin:url.searchParams.get('margin')||5});
       res.setHeader('Cache-Control','no-store');return sendJson(res,result.status,result.payload);
     }
     if(req.method==='GET'&&['/embed/bus-230-kandersteg','/embed/boot-interlaken-thun','/embed/boot-interlaken-brienz-luzern'].includes(url.pathname.replace(/\/$/,''))){return sendFile(res,path.join(publicDir,'swiss-timetable.html'));}
