@@ -9,8 +9,8 @@ function fixture(){
  const records={
   'delivery.dat':'@100,01122027,09122028,0104,Fixture',
   'footnote.dat':'#1\n'+'1'.repeat(380),
-  'stations.dat':'1,ASD,0,0,NL,Amsterdam Test\n2,HGL,0,0,NL,Hengelo Test\n3,BER,0,0,D,Berlin Süd Test\n4,UT,0,0,NL,Utrecht Test\n5,FRA,0,0,D,Frankfurt Test',
-  'timetbls.dat':'#fixture\n%0,99901,0,1,3\n-1,1,3\n&ICE  ,1,3\n>ASD,1000\n+ hgl   ,1200,1202\n<BER,1600\n#south\n%0,99801,0,1,3\n-1,1,3\n&ICE,1,3\n>ASD,0900\n+UT,0930,0932\n<FRA,1300'
+  'stations.dat':'1,ASD,0,0,NL,Amsterdam Test\n2,HGL,0,0,NL,Hengelo Test\n3,BER,0,0,D,Berlin Süd Test\n4,UT,0,0,NL,Utrecht Test\n5,FRA,0,0,D,Frankfurt Test\n6,HANN,0,0,D,Hannover Test',
+  'timetbls.dat':'#fixture\n%0,99901,0,1,3\n-1,1,3\n&ICE  ,1,3\n>ASD,1000\n+ hgl   ,1200,1202\n<BER,1600\n#south\n%0,99801,0,1,3\n-1,1,3\n&ICE,1,3\n>ASD,0900\n+UT,0930,0932\n<FRA,1300\n#foreign\n%0,143,0,1,2\n-1,1,2\n&ICE,1,2\n>HANN,1400\n<BER,1600'
  };return zipSync(Object.fromEntries(Object.entries(records).map(([k,v])=>[k,new Uint8Array(Buffer.from(v,'latin1'))])));
 }
 const calendar=buildDutchIceCalendar(fixture(),now);
@@ -20,7 +20,8 @@ test('full source period including a new timetable year; isolated worker parses 
   const worker=new Worker(new URL('./nl-planning.mjs',import.meta.url),{workerData:{berlinCalendar:calendar,date:'2028-11-30'}});
   worker.once('message',resolve);worker.once('error',reject);worker.once('exit',code=>{if(code)reject(Error('worker failed'));});
  });
- assert.equal(journeys.length,2);assert.equal(journeys[0].serviceDate,'2028-11-30');
+ assert.equal(journeys.length,3);assert.equal(journeys[0].serviceDate,'2028-11-30');
+ assert.equal(journeys.some(j=>j.number==='143'&&j.stops.every(s=>s.country!=='NL')),true);
  assert.equal(journeys.some(j=>j.number==='99801'&&!j.stops.some(s=>s.code==='HGL')),true);
  assert.equal(journeys[0].to,'Berlin Süd Test');
  const result=iceBerlinTimetable({...calendar,journeys},{date:'2028-11-30',now});
