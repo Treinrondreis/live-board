@@ -2,6 +2,7 @@ import {trackModule} from './memory-stats.mjs';
 import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads';
 import {unzipSync} from 'fflate';
 import {saveBoardCache,loadBoardCache} from './board-cache.mjs';
+import {buildDutchIceCalendar,createDutchIceDateCache} from './nl-ice-calendar.mjs';
 const dayKey=t=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Amsterdam',year:'numeric',month:'2-digit',day:'2-digit'}).format(t);
 const clock=t=>new Intl.DateTimeFormat('nl-NL',{timeZone:'Europe/Amsterdam',hour:'2-digit',minute:'2-digit'}).format(t);
 const wallFormat=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Amsterdam',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
@@ -12,7 +13,7 @@ function localTime(date,minutes){
 }
 export function parseDutchPlan(bytes,stations,now=Date.now(),options={}){
  const files=unzipSync(bytes,{filter:f=>['delivery.dat','footnote.dat','stations.dat','timetbls.dat'].includes(f.name)&&f.originalSize<100*1024*1024});
- const read=f=>{if(!files[f])throw Error('IFF ontbreekt: '+f);return new TextDecoder('windows-1252').decode(files[f]);};
+ const read=f=>{if(!files[f])throw Error('IFF ontbreekt: '+f);return new TextDecoder(options.encoding||'windows-1252').decode(files[f]);};
  const fields=read('delivery.dat').trim().split(','),date=s=>s.slice(4,8)+'-'+s.slice(2,4)+'-'+s.slice(0,2),start=date(fields[1]),end=date(fields[2]);
  const notes=new Map(read('footnote.dat').split('#').slice(1).map(b=>{const l=b.split(/[\r\n]+/).filter(Boolean);return [l[0].trim(),l.slice(1).join('').trim()];}));
  const names=new Map(read('stations.dat').split(/[\r\n]+/).filter(l=>l&&!l.startsWith('@')).map(l=>{const f=l.split(',');return [f[1].trim().toUpperCase(),f.at(-1).trim()];}));
@@ -71,16 +72,25 @@ export async function refreshDutchPlan(stations){
 export function startDutchPlan(stations){void refreshDutchPlan(stations);setInterval(()=>void refreshDutchPlan(stations),6*3600000).unref();}
 export function dutchPlannedRows(station,now=Date.now()){return (plan?.rows||[]).filter(r=>r.observedAt===station&&r.plannedTimestamp>=now-600000&&r.plannedTimestamp<now+86400000);}
 export function dutchIceJourneys(){return plan?.iceJourneys||[];}
-export function dutchBerlinPlan(){return plan?.berlinTimetable||null;}
+const berlinDate=createDutchIceDateCache((calendar,date)=>new Promise((resolve,reject)=>{
+ const worker=new Worker(new URL(import.meta.url),{workerData:{berlinCalendar:calendar,date}});
+ const timeout=setTimeout(()=>{void worker.terminate();reject(Error('IFF-datumverwerking timeout'));},10000);
+ worker.once('message',result=>{clearTimeout(timeout);resolve(result);});
+ worker.once('error',error=>{clearTimeout(timeout);reject(error);});
+ worker.once('exit',code=>{clearTimeout(timeout);if(code)reject(Error('IFF-datumverwerking mislukt'));});
+}));
+export function dutchBerlinPlan(date){return berlinDate(plan?.berlinTimetable,date||dayKey(Date.now()));}
 export function combineDutchRows(planned,realtime,now=Date.now()){
  const same=(a,b)=>String(a.number)===String(b.number)&&a.serviceDate===b.serviceDate&&Math.abs(a.plannedTimestamp-b.plannedTimestamp)<3*3600000;
  return [...planned.filter(p=>!realtime.some(r=>same(p,r))),...realtime.filter(r=>!r.departed&&!r.notBoardable&&(r.cancelled?r.plannedTimestamp:r.expectedTimestamp)>=now-600000).map(r=>{const base=planned.find(p=>same(p,r));return base?{...base,...r,futureRoute:r.futureRoute?.length?r.futureRoute:base.futureRoute}:r;})];
 }
-if(!isMainThread&&workerData?.stations){
+if(!isMainThread&&workerData?.berlinCalendar){
+ const calendar=workerData.berlinCalendar;
+ const result=parseDutchPlan(new Uint8Array(Buffer.from(calendar.archive,'base64')),[{code:'HGL',name:'Hengelo'}],calendar.loadedAt,{firstDate:workerData.date,lastDate:workerData.date,iceOnly:true,encoding:calendar.encoding});
+ parentPort.postMessage(result.iceJourneys);
+}else if(!isMainThread&&workerData?.stations){
  const result=parseDutchPlan(workerData.bytes,workerData.stations,workerData.now);
- const firstDate=dayKey(workerData.now-86400000),lastDate=dayKey(workerData.now+30*86400000);
- const berlin=parseDutchPlan(workerData.bytes,[{code:'HGL',name:'Hengelo'}],workerData.now,{firstDate,lastDate,iceOnly:true});
- result.berlinTimetable={journeys:berlin.iceJourneys,loadedAt:workerData.now,min:[firstDate,berlin.feedStart].sort().at(-1),max:[lastDate,berlin.feedEnd].sort()[0]};
+ result.berlinTimetable=buildDutchIceCalendar(workerData.bytes,workerData.now);
  parentPort.postMessage(result);
 }
 trackModule('nl-planning',()=>({plan:plan||[]}));
