@@ -1,4 +1,5 @@
 import {unzipSync,zipSync} from 'fflate';
+import {iceTimetableNumbers} from './ice-timetable-config.mjs';
 
 export const validCalendarDate=date=>/^\d{4}-\d{2}-\d{2}$/.test(date||'')&&Number.isFinite(Date.parse(date))&&new Date(date).toISOString().slice(0,10)===date;
 
@@ -13,15 +14,17 @@ export function buildDutchIceCalendar(bytes,loadedAt){
  if(!validCalendarDate(min)||!validCalendarDate(max)||min>max)throw Error('Ongeldige IFF-periode');
  const stations=read('stations.dat').split(/[\r\n]+/).filter(l=>l&&!l.startsWith('@')).map(l=>l.split(',').map(f=>f.trim())).filter(f=>f[4]==='NL').map(f=>({code:f[1].toUpperCase(),name:f.at(-1)}));
  const dutchCodes=new Set(stations.map(s=>s.code));
+ const numbers=new Set(iceTimetableNumbers);
  const blocks=read('timetbls.dat').split('#').slice(1).filter(b=>{
   const lines=b.split(/[\r\n]+/),code=l=>l.slice(1).split(',')[0].trim().toUpperCase();
-  return lines.some(l=>l[0]==='&'&&code(l)==='ICE')&&lines.some(l=>['>','+','<'].includes(l[0])&&dutchCodes.has(code(l)));
+  const selectedNumber=lines.some(l=>l[0]==='%'&&numbers.has(String(Number(l.slice(1).split(',')[1]))));
+  return lines.some(l=>l[0]==='&'&&code(l)==='ICE')&&(selectedNumber||lines.some(l=>['>','+','<'].includes(l[0])&&dutchCodes.has(code(l))));
  });
  if(!blocks.length)throw Error('Geen Nederlandse ICE-dienstregeling');
  // Encode the reduced text as UTF-8, explicitly decoded by the existing parser.
  const encoder=new TextEncoder(),subset={};
  for(const name of allowed)subset[name]=name==='timetbls.dat'?encoder.encode(blocks.map(b=>'#'+b).join('')):encoder.encode(read(name));
- return {format:2,encoding:'utf-8',stations,min,max,loadedAt,archive:Buffer.from(zipSync(subset)).toString('base64')};
+ return {format:3,encoding:'utf-8',stations,min,max,loadedAt,archive:Buffer.from(zipSync(subset)).toString('base64')};
 }
 
 // Bound both retained dates and queued work. Concurrent requests for the same

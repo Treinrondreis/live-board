@@ -7,7 +7,7 @@
  const fmt=new Intl.DateTimeFormat('nl-NL',{timeZone:'Europe/Amsterdam',hour:'2-digit',minute:'2-digit'});
  const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
  let request=0,current=null,expanded=false;
- const important=(s,data)=>corridor==='frankfurt'?s.primary:s.code==='HGL'||data.trains.some(t=>t.stops.some(x=>x.code===s.code&&x.country==='NL'))||/^(?:Hamburg (?:Hbf|Harburg)|Hamburg-Harburg|Bremen Hbf|Hannover Hbf)$/.test(s.name)||/^Berlin(?:\s|-)/.test(s.name);
+ const important=(s,data)=>s.primary??(s.code==='HGL'||data.trains.some(t=>t.stops.some(x=>x.code===s.code&&x.country==='NL'))||/^(?:Hamburg (?:Hbf|Harburg)|Hamburg-Harburg|Bremen Hbf|Hannover Hbf)$/.test(s.name)||/^Berlin(?:\s|-)/.test(s.name));
  function draw(data){
    const head=node('tr'),station=node('th','Station');station.scope='col';station.colSpan=2;station.className='station';head.append(station);
    const columns=node('colgroup'),stationCol=node('col'),eventCol=node('col');stationCol.className='station-col';eventCol.className='event-col';columns.append(stationCol,eventCol);
@@ -16,11 +16,13 @@
    table.tHead.replaceChildren(head);const rows=[];
    const stations=data.stations.filter(s=>expanded||important(s,data));
    for(const [index,s] of stations.entries()){
-    for(const [kind,label] of [['arrival','a.'],['departure','v.']]){
-     const tr=node('tr');tr.className=(s.code==='HGL'?'hengelo':index%2?'alternate':'')+(kind==='arrival'?' arrival':'');
-     if(kind==='arrival'){const th=node('th',s.name);th.scope='rowgroup';th.rowSpan=2;th.className='station';tr.append(th);}
+    const calls=data.trains.map(train=>{const i=train.stops.findIndex(x=>x.code===s.code);if(i<0)return null;return {...train.stops[i],arrival:i===0?null:train.stops[i].arrival,departure:i===train.stops.length-1?null:train.stops[i].departure};});
+    const events=[['arrival','a.'],['departure','v.']].filter(([kind])=>calls.some(stop=>stop?.[kind]));
+    for(const [row,[kind,label]] of events.entries()){
+     const tr=node('tr');tr.className=(s.code==='HGL'?'hengelo':index%2?'alternate':'')+(events.length>1&&kind==='arrival'?' arrival':'');
+     if(row===0){const th=node('th',s.name);th.scope='rowgroup';th.rowSpan=events.length;th.className='station';tr.append(th);}
      const event=node('th',label);event.scope='row';event.className='event';event.title=kind==='arrival'?'Aankomst':'Vertrek';tr.append(event);
-     for(const train of data.trains){const stop=train.stops.find(x=>x.code===s.code),td=node('td'),time=stop?.[kind];
+     for(const stop of calls){const td=node('td'),time=stop?.[kind];
       td.textContent=time?fmt.format(time):'—';td.title=!stop?'Geen halte':time?(kind==='arrival'?'Aankomst':'Vertrek'):'Niet van toepassing';tr.append(td);
      }rows.push(tr);
     }

@@ -3,6 +3,7 @@ import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads';
 import {unzipSync} from 'fflate';
 import {saveBoardCache,loadBoardCache} from './board-cache.mjs';
 import {buildDutchIceCalendar,createDutchIceDateCache} from './nl-ice-calendar.mjs';
+import {iceTimetableNumbers} from './ice-timetable-config.mjs';
 const dayKey=t=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Amsterdam',year:'numeric',month:'2-digit',day:'2-digit'}).format(t);
 const clock=t=>new Intl.DateTimeFormat('nl-NL',{timeZone:'Europe/Amsterdam',hour:'2-digit',minute:'2-digit'}).format(t);
 const wallFormat=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Amsterdam',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
@@ -19,10 +20,11 @@ export function parseDutchPlan(bytes,stations,now=Date.now(),options={}){
  const names=new Map(read('stations.dat').split(/[\r\n]+/).filter(l=>l&&!l.startsWith('@')).map(l=>{const f=l.split(',');return [f[1].trim().toUpperCase(),f.at(-1).trim()];}));
  const countries=new Map(read('stations.dat').split(/[\r\n]+/).filter(l=>l&&!l.startsWith('@')).map(l=>{const f=l.split(',');return [f[1].trim().toUpperCase(),f[4].trim()];}));
  const selected=new Map(stations.map(s=>[s.code.toUpperCase(),s.name])),rows=[],iceJourneys=[];
+ const selectedNumbers=new Set(options.trainNumbers||[]);
  const firstDate=options.firstDate||dayKey(now-86400000),lastDate=options.lastDate||dayKey(now+2*86400000);
  for(const block of read('timetbls.dat').split('#').slice(1)){
   const lines=block.split(/[\r\n]+/).filter(Boolean),records=prefix=>lines.filter(l=>l[0]===prefix).map(l=>l.slice(1).split(',').map(s=>s.trim()));
-  if(!lines.some(l=>['>','+','.','<'].includes(l[0])&&selected.has(l.slice(1).split(',')[0].trim().toUpperCase())))continue;
+  if(!lines.some(l=>['>','+','.','<'].includes(l[0])&&selected.has(l.slice(1).split(',')[0].trim().toUpperCase()))&&!records('%').some(s=>selectedNumbers.has(String(Number(s[1])))))continue;
   const services=records('%'),running=records('-'),categories=records('&');
   if(options.iceOnly&&!categories.some(c=>c[0]==='ICE'))continue;
   for(let day=Date.parse(firstDate);day<=Date.parse(lastDate);day+=86400000){
@@ -42,7 +44,7 @@ export function parseDutchPlan(bytes,stations,now=Date.now(),options={}){
     const first=Number(service[3])-1,last=Number(service[4])-1;
     if(!categories.some(c=>c[0]==='ICE'&&Number(c[1])<=last+1&&Number(c[2])>=first+1))continue;
     const journeyStops=stops.slice(first,last+1).map((s,i)=>({...s,name:names.get(s.code)||s.code,country:countries.get(s.code)||'',ordinal:first+i+1,active:running.some(r=>active(r[0])&&first+i+1>=+r[1]&&first+i+1<=+r[2]),category:categories.find(c=>first+i+1>=+c[1]&&first+i+1<=+c[2])?.[0]||''}));
-    if(!journeyStops.some(s=>s.country==='NL')||!running.some(r=>active(r[0])&&Number(r[1])<=last+1&&Number(r[2])>=first+1))continue;
+    if((!options.includeForeign&&!journeyStops.some(s=>s.country==='NL'))||!running.some(r=>active(r[0])&&Number(r[1])<=last+1&&Number(r[2])>=first+1))continue;
     iceJourneys.push({id:`${serviceDate}|${Number(service[1])}`,number:String(Number(service[1])),serviceDate,from:journeyStops[0]?.name,to:journeyStops.at(-1)?.name,stops:journeyStops});
    }
    for(let i=0;!options.iceOnly&&i<stops.length;i++){
@@ -81,7 +83,7 @@ const berlinDate=createDutchIceDateCache((calendar,date)=>new Promise((resolve,r
 }));
 export function dutchIceTimetablePlan(date,corridor='berlin'){
  const calendar=plan?.berlinTimetable;
- if(corridor==='frankfurt'&&calendar?.format!==2)return Promise.resolve(null);
+ if(calendar?.format!==3)return Promise.resolve(null);
  return berlinDate(calendar,date||dayKey(Date.now()));
 }
 export function combineDutchRows(planned,realtime,now=Date.now()){
@@ -90,7 +92,7 @@ export function combineDutchRows(planned,realtime,now=Date.now()){
 }
 if(!isMainThread&&workerData?.berlinCalendar){
  const calendar=workerData.berlinCalendar;
- const result=parseDutchPlan(new Uint8Array(Buffer.from(calendar.archive,'base64')),calendar.stations||[{code:'HGL',name:'Hengelo'}],calendar.loadedAt,{firstDate:workerData.date,lastDate:workerData.date,iceOnly:true,encoding:calendar.encoding});
+ const result=parseDutchPlan(new Uint8Array(Buffer.from(calendar.archive,'base64')),calendar.stations||[{code:'HGL',name:'Hengelo'}],calendar.loadedAt,{firstDate:workerData.date,lastDate:workerData.date,iceOnly:true,encoding:calendar.encoding,trainNumbers:iceTimetableNumbers,includeForeign:true});
  parentPort.postMessage(result.iceJourneys);
 }else if(!isMainThread&&workerData?.stations){
  const result=parseDutchPlan(workerData.bytes,workerData.stations,workerData.now);
