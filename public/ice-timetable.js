@@ -1,12 +1,13 @@
 (()=>{
  const $=id=>document.getElementById(id),date=$('date'),direction=$('direction'),table=$('timetable');
+ const corridor=document.body.dataset.corridor||'berlin';
  const query=new URLSearchParams(location.search);
  date.value=query.get('date')||new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Amsterdam',dateStyle:'short'}).format(Date.now());
- direction.value=['berlin','amsterdam'].includes(query.get('direction'))?query.get('direction'):'berlin';
+ direction.value=[corridor,'amsterdam'].includes(query.get('direction'))?query.get('direction'):corridor;
  const fmt=new Intl.DateTimeFormat('nl-NL',{timeZone:'Europe/Amsterdam',hour:'2-digit',minute:'2-digit'});
  const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
  let request=0,current=null,expanded=false;
- const important=(s,data)=>s.code==='HGL'||data.trains.some(t=>t.stops.some(x=>x.code===s.code&&x.country==='NL'))||/^(?:Hamburg (?:Hbf|Harburg)|Hamburg-Harburg|Bremen Hbf|Hannover Hbf)$/.test(s.name)||/^Berlin(?:\s|-)/.test(s.name);
+ const important=(s,data)=>corridor==='frankfurt'?s.primary:s.code==='HGL'||data.trains.some(t=>t.stops.some(x=>x.code===s.code&&x.country==='NL'))||/^(?:Hamburg (?:Hbf|Harburg)|Hamburg-Harburg|Bremen Hbf|Hannover Hbf)$/.test(s.name)||/^Berlin(?:\s|-)/.test(s.name);
  function draw(data){
    const head=node('tr'),station=node('th','Station');station.scope='col';station.colSpan=2;station.className='station';head.append(station);
    const columns=node('colgroup'),stationCol=node('col'),eventCol=node('col');stationCol.className='station-col';eventCol.className='event-col';columns.append(stationCol,eventCol);
@@ -27,14 +28,14 @@
    table.tBodies[0].replaceChildren(...rows);table.hidden=!data.trains.length;
    $('more').hidden=!data.trains.length||data.stations.every(s=>important(s,data));
    $('more').textContent=expanded?'Toon belangrijkste haltes':'Toon alle haltes';$('more').setAttribute('aria-expanded',String(expanded));
-   $('status').textContent=data.trains.length?data.trains.length+' ICE-treinen · a. aankomst · v. vertrek · — geen halte / n.v.t.':'Geen ICE-treinen met een stop in Hengelo gevonden voor deze datum en richting.';
+   $('status').textContent=data.trains.length?data.trains.length+' ICE-treinen · a. aankomst · v. vertrek · — geen halte / n.v.t.':'Geen ICE-treinen gevonden voor deze datum en richting.';
  }
  async function load(){
   const seq=++request;table.hidden=true;$('more').hidden=true;$('status').textContent='Dienstregeling ophalen…';$('details').textContent='';
   const params=new URLSearchParams({date:date.value,direction:direction.value});
   history.replaceState(null,'','?'+params);
   try{
-   const response=await fetch('/api/ice-berlin-timetable?'+params,{signal:AbortSignal.timeout(20000)}),data=await response.json();
+   const response=await fetch('/api/ice-'+corridor+'-timetable?'+params,{signal:AbortSignal.timeout(20000)}),data=await response.json();
    if(seq!==request)return;
    if(data.min)date.min=data.min;if(data.max)date.max=data.max;
    if(!response.ok)throw Error(data.error||'Dienstregeling tijdelijk niet beschikbaar.');

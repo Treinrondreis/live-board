@@ -1,0 +1,21 @@
+
+[hidden]{display:none!important}
+.board{container-type:inline-size}
+.board-head{flex-wrap:wrap;padding:10px 12px}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:8px 12px;background:var(--soft)}
+.controls label{display:flex;align-items:center;gap:6px;font-size:13px}
+.controls input,.controls select{font:inherit;color:inherit;background:white;border:1px solid var(--line);border-radius:4px;padding:5px}
+.table{width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:clamp(9px,2.7cqw,14px)}
+.station-col{width:25%}.event-col{width:4%}
+.table th,.table td{padding:3px 2px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+.table .station{text-align:left;padding-left:10px;white-space:normal;overflow-wrap:anywhere;font-size:clamp(10px,2.7cqw,14px)}
+.table thead th{padding-top:6px;padding-bottom:6px;color:var(--blue)}
+.table thead span{display:block}.table thead span:first-child{font-size:.8em;font-weight:400}
+.table .alternate>*{background:var(--soft)}.table .hengelo>*{background:#e2edf8;font-weight:700}
+.table .event{color:var(--muted);font-size:.85em;font-weight:400}
+.table .arrival>*:not(.station){border-bottom:0}
+.status-line{padding:7px 12px;margin:0;font-size:11px}
+.caption{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.board-footer{padding:7px 12px}.board-footer:has(button[hidden]){display:none}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+@media(max-width:480px){.table .station{padding-left:5px}.table th,.table td{padding-inline:1px}.controls{gap:7px;padding:7px}.controls label{font-size:12px}.board-head h2{font-size:18px}.live{font-size:10px}}

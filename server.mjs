@@ -43,7 +43,7 @@ import {connectionArrivalSelector} from './connection-collection.mjs';
 import {createTreinreizigerHandler,activeAppStation,acceptAppRow} from './tr-app-data.mjs';
 import {swedishStations,swedenState,swedishPayload,restoreSweden,startSweden,requestSwedishData} from './sweden.mjs';
 import {createSjTimetable} from './sj-night-timetable.mjs';
-import {iceBerlinTimetable} from './ice-berlin-timetable.mjs';
+import {iceTimetable} from './ice-timetable.mjs';
 import {initBoardAdmin,handleBoardAdmin,applyBoardSettings,boardSource,duplicatePayload} from './board-admin.mjs';
 import {handleAdminSecurity,securityStatus,adminAuthenticated} from './admin-security.mjs';
 import {BoundedCache} from './bounded-cache.mjs';
@@ -52,7 +52,7 @@ import {handleKKTest} from './kk-test-handler.mjs';
 import {rfiStations,rfiState,rfiPayload,restoreRfi,startRfi} from './rfi.mjs';
 import {frenchStations,franceState,frenchPayload,restoreFrance,startFrance} from './france.mjs';
 import {spanishStations,internationalState,internationalPayload,restoreInternational,startInternational} from './international.mjs';
-import {restoreDutchPlan,startDutchPlan,dutchPlannedRows,dutchIceJourneys,dutchBerlinPlan,combineDutchRows,nlPlanningState} from './nl-planning.mjs';
+import {restoreDutchPlan,startDutchPlan,dutchPlannedRows,dutchIceJourneys,dutchIceTimetablePlan,combineDutchRows,nlPlanningState} from './nl-planning.mjs';
 import {loadBoardCache,saveBoardCache} from './board-cache.mjs';
 import {swissStations,swissState,startSwiss,restoreSwiss,swissPayload} from './swiss.mjs';
 import {norwegianStations,enturState,startEntur,restoreEntur,norwegianPayload} from './entur.mjs';
@@ -1117,13 +1117,15 @@ const server=http.createServer(async(req,res)=>{
   enableCompression(req,res);
   try{
     const url=new URL(req.url,`http://${req.headers.host}`);
-    if(req.method==="GET"&&url.pathname==="/api/ice-berlin-timetable"){
+    if(req.method==="GET"&&["/api/ice-berlin-timetable","/api/ice-frankfurt-timetable"].includes(url.pathname)){
+      const corridor=url.pathname.includes('frankfurt')?'frankfurt':'berlin';
       let result;
-      try{result=iceBerlinTimetable(await dutchBerlinPlan(url.searchParams.get('date')),{date:url.searchParams.get('date')||undefined,direction:url.searchParams.get('direction')||undefined});}
+      try{result=iceTimetable(await dutchIceTimetablePlan(url.searchParams.get('date'),corridor),{corridor,date:url.searchParams.get('date')||undefined,direction:url.searchParams.get('direction')||undefined});}
       catch{result={status:503,payload:{error:'De NDOV-dienstregeling wordt verwerkt. Probeer het over een ogenblik opnieuw.'}};}
       res.setHeader('Cache-Control','no-store');
       return sendJson(res,result.status,result.payload);
     }
+    if(req.method==="GET"&&['/embed/ice-amsterdam-frankfurt','/embed/ice-amsterdam-frankfurt/'].includes(url.pathname)){return sendFile(res,path.join(publicDir,'ice-frankfurt-timetable.html'));}
     if(req.method==="GET"&&['/embed/ice-amsterdam-berlin','/embed/ice-amsterdam-berlin/'].includes(url.pathname)){
       return sendFile(res,path.join(publicDir,'ice-berlin-timetable.html'));
     }
