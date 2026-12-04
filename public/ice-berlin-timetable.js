@@ -1,0 +1,37 @@
+(()=>{
+ const $=id=>document.getElementById(id),date=$('date'),direction=$('direction'),table=$('timetable');
+ const query=new URLSearchParams(location.search);
+ date.value=query.get('date')||new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Amsterdam',dateStyle:'short'}).format(Date.now());
+ direction.value=['all','berlin','amsterdam'].includes(query.get('direction'))?query.get('direction'):'all';
+ const fmt=new Intl.DateTimeFormat('nl-NL',{timeZone:'Europe/Amsterdam',hour:'2-digit',minute:'2-digit'});
+ const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
+ let request=0;
+ async function load(){
+  const seq=++request;table.hidden=true;$('status').textContent='Dienstregeling ophalen…';$('details').textContent='';
+  const params=new URLSearchParams({date:date.value,direction:direction.value});
+  history.replaceState(null,'','?'+params);
+  try{
+   const response=await fetch('/api/ice-berlin-timetable?'+params,{signal:AbortSignal.timeout(20000)}),data=await response.json();
+   if(seq!==request)return;
+   if(data.min)date.min=data.min;if(data.max)date.max=data.max;
+   if(!response.ok)throw Error(data.error||'Dienstregeling tijdelijk niet beschikbaar.');
+   const head=node('tr'),station=node('th','Station');station.scope='col';head.append(station);
+   for(const train of data.trains){const th=node('th','ICE '+train.number);th.scope='col';th.append(node('small',train.from+' → '+train.to));head.append(th);}
+   table.tHead.replaceChildren(head);const rows=[];
+   for(const s of data.stations){const tr=node('tr'),th=node('th',s.name);th.scope='row';tr.append(th);if(s.code==='HGL')tr.className='hengelo';
+    for(const train of data.trains){const stop=train.stops.find(x=>x.code===s.code),td=node('td');
+     if(!stop){td.textContent='—';td.title='Geen halte';}
+     else if(stop.arrival&&stop.departure&&stop.arrival!==stop.departure){td.textContent=fmt.format(stop.arrival);td.append(node('small','aankomst'),node('span',fmt.format(stop.departure)),node('small','vertrek'));}
+     else{td.textContent=fmt.format(stop.departure||stop.arrival);td.title=stop.departure?'Vertrek':'Aankomst';}
+     tr.append(td);
+    }rows.push(tr);
+   }
+   table.tBodies[0].replaceChildren(...rows);table.hidden=!data.trains.length;
+   $('status').textContent=data.trains.length?data.trains.length+' ICE-treinen · geplande tijden · — geen halte':'Geen ICE-treinen met een stop in Hengelo gevonden voor deze datum en richting.';
+   $('details').textContent='Bron: NDOV IFF · bijgewerkt '+new Intl.DateTimeFormat('nl-NL',{timeZone:'Europe/Amsterdam',dateStyle:'short',timeStyle:'short'}).format(new Date(data.loadedAt))+'. Beschikbaar: '+data.min+' t/m '+data.max+'. Dit zijn dienstregelingstijden, geen actuele vertragingen.';
+  }catch(error){if(seq===request)$('status').textContent=error.message;}
+ }
+ date.addEventListener('change',load);direction.addEventListener('change',load);
+ new ResizeObserver(()=>{if(parent!==window){let target='*';try{target=new URL(document.referrer).origin;}catch{}parent.postMessage({type:'treinbord:hoogte',hoogte:Math.ceil(document.querySelector('.board').getBoundingClientRect().height+8)},target);}}).observe(document.querySelector('.board'));
+ setInterval(()=>{if(!document.hidden)void load();},300000);void load();
+})();
