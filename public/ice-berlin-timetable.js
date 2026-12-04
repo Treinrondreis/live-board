@@ -5,20 +5,16 @@
  direction.value=['berlin','amsterdam'].includes(query.get('direction'))?query.get('direction'):'berlin';
  const fmt=new Intl.DateTimeFormat('nl-NL',{timeZone:'Europe/Amsterdam',hour:'2-digit',minute:'2-digit'});
  const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
- let request=0;
- async function load(){
-  const seq=++request;table.hidden=true;$('status').textContent='Dienstregeling ophalen…';$('details').textContent='';
-  const params=new URLSearchParams({date:date.value,direction:direction.value});
-  history.replaceState(null,'','?'+params);
-  try{
-   const response=await fetch('/api/ice-berlin-timetable?'+params,{signal:AbortSignal.timeout(20000)}),data=await response.json();
-   if(seq!==request)return;
-   if(data.min)date.min=data.min;if(data.max)date.max=data.max;
-   if(!response.ok)throw Error(data.error||'Dienstregeling tijdelijk niet beschikbaar.');
+ let request=0,current=null,expanded=false;
+ const important=(s,data)=>s.code==='HGL'||data.trains.some(t=>t.stops.some(x=>x.code===s.code&&x.country==='NL'))||/^(?:Hamburg (?:Hbf|Harburg)|Hamburg-Harburg|Bremen Hbf|Hannover Hbf)$/.test(s.name)||/^Berlin(?:\s|-)/.test(s.name);
+ function draw(data){
    const head=node('tr'),station=node('th','Station');station.scope='col';station.colSpan=2;station.className='station';head.append(station);
-   for(const train of data.trains){const th=node('th','ICE '+train.number);th.scope='col';th.append(node('small',train.from+' → '+train.to));head.append(th);}
+   const columns=node('colgroup'),stationCol=node('col'),eventCol=node('col');stationCol.className='station-col';eventCol.className='event-col';columns.append(stationCol,eventCol);
+   for(const train of data.trains){const th=node('th');th.scope='col';th.title='ICE '+train.number;th.append(node('span','ICE'),node('span',train.number));head.append(th);columns.append(node('col'));}
+   table.querySelector('colgroup')?.remove();table.prepend(columns);
    table.tHead.replaceChildren(head);const rows=[];
-   for(const [index,s] of data.stations.entries()){
+   const stations=data.stations.filter(s=>expanded||important(s,data));
+   for(const [index,s] of stations.entries()){
     for(const [kind,label] of [['arrival','a.'],['departure','v.']]){
      const tr=node('tr');tr.className=(s.code==='HGL'?'hengelo':index%2?'alternate':'')+(kind==='arrival'?' arrival':'');
      if(kind==='arrival'){const th=node('th',s.name);th.scope='rowgroup';th.rowSpan=2;th.className='station';tr.append(th);}
@@ -29,11 +25,25 @@
     }
    }
    table.tBodies[0].replaceChildren(...rows);table.hidden=!data.trains.length;
-   $('status').textContent=data.trains.length?data.trains.length+' ICE-treinen · a. aankomst · v. vertrek · — geen halte / niet van toepassing':'Geen ICE-treinen met een stop in Hengelo gevonden voor deze datum en richting.';
+   $('more').hidden=!data.trains.length||data.stations.every(s=>important(s,data));
+   $('more').textContent=expanded?'Toon belangrijkste haltes':'Toon alle haltes';$('more').setAttribute('aria-expanded',String(expanded));
+   $('status').textContent=data.trains.length?data.trains.length+' ICE-treinen · a. aankomst · v. vertrek · — geen halte / n.v.t.':'Geen ICE-treinen met een stop in Hengelo gevonden voor deze datum en richting.';
+ }
+ async function load(){
+  const seq=++request;table.hidden=true;$('more').hidden=true;$('status').textContent='Dienstregeling ophalen…';$('details').textContent='';
+  const params=new URLSearchParams({date:date.value,direction:direction.value});
+  history.replaceState(null,'','?'+params);
+  try{
+   const response=await fetch('/api/ice-berlin-timetable?'+params,{signal:AbortSignal.timeout(20000)}),data=await response.json();
+   if(seq!==request)return;
+   if(data.min)date.min=data.min;if(data.max)date.max=data.max;
+   if(!response.ok)throw Error(data.error||'Dienstregeling tijdelijk niet beschikbaar.');
+   current=data;draw(data);
    $('details').textContent='Bron: NDOV IFF · bijgewerkt '+new Intl.DateTimeFormat('nl-NL',{timeZone:'Europe/Amsterdam',dateStyle:'short',timeStyle:'short'}).format(new Date(data.loadedAt))+'. Beschikbaar: '+data.min+' t/m '+data.max+'. Dit zijn dienstregelingstijden, geen actuele vertragingen.';
   }catch(error){if(seq===request)$('status').textContent=error.message;}
  }
  date.addEventListener('change',load);direction.addEventListener('change',load);
+ $('more').addEventListener('click',()=>{expanded=!expanded;if(current)draw(current);});
  new ResizeObserver(()=>{if(parent!==window){let target='*';try{target=new URL(document.referrer).origin;}catch{}parent.postMessage({type:'treinbord:hoogte',hoogte:Math.ceil(document.querySelector('.board').getBoundingClientRect().height+8)},target);}}).observe(document.querySelector('.board'));
  setInterval(()=>{if(!document.hidden)void load();},300000);void load();
 })();
