@@ -1,6 +1,9 @@
 const endpoint = 'https://api1.raildata.org.uk/1010-live-departure-board-dep1_2/LDBWS/api/20220120/';
 export const darwinStations = Object.freeze({
   'london-paddington': { crs: 'PAD', name: 'London Paddington' },
+  'london-kings-cross': { crs: 'KGX', name: "London King's Cross" },
+  'london-waterloo': { crs: 'WAT', name: 'London Waterloo' },
+  'cardiff-central': { crs: 'CDF', name: 'Cardiff Central' },
   york: { crs: 'YRK', name: 'York' },
   inverness: { crs: 'INV', name: 'Inverness' },
   'fort-william': { crs: 'FTW', name: 'Fort William' },

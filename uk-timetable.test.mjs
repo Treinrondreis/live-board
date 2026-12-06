@@ -16,6 +16,7 @@ const pack=(extra={})=>zipSync(Object.fromEntries(Object.entries({
  'trips.txt':'route_id,service_id,trip_id,trip_short_name,trip_headsign\nr,s,C12345_20310601_20310630,XX100,Example South\nr,s,C12346_20310601_20310630,XX101,Example South\nbus,s,B12345_20310601_20310630,B1,Example South\n',
  'calendar.txt':'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\ns,1,1,1,1,1,1,1,20310601,20991231\n',
  'calendar_dates.txt':'service_id,date,exception_type\ns,20310612,2\n',
+ 'transfers.txt':'from_stop_id,to_stop_id,from_trip_id,to_trip_id,transfer_type\n',
  'stop_times.txt':'trip_id,arrival_time,departure_time,stop_id,stop_sequence,pickup_type,drop_off_type\nC12345_20310601_20310630,25:10:00,25:10:00,p,1,0,1\nC12345_20310601_20310630,26:20:00,26:20:00,b,2,1,0\nC12346_20310601_20310630,12:10:00,12:10:00,a,1,0,1\nC12346_20310601_20310630,13:20:00,13:20:00,b,2,1,0\nB12345_20310601_20310630,12:00:00,12:00:00,a,1,0,1\nB12345_20310601_20310630,13:00:00,13:00:00,b,2,1,0\n',...extra}).map(([k,v])=>[k,strToU8(v)])));
 function fixture(run,extra){const dir=mkdtempSync(join(tmpdir(),'uk-fictional-')),file=join(dir,'timetable.sqlite');try{const meta=buildUkDatabase(file,pack(extra),{built,holidays:['2031-06-10'],holidaysAvailable:true});return run(file,meta,dir);}finally{rmSync(dir,{recursive:true,force:true});}}
 test('calendar uses actual midnight dates, parent CRS, explicit arrival/departure and excludes buses',()=>fixture(file=>{
@@ -34,6 +35,19 @@ test('published feed window wins over calendars until 2099, holidays and invalid
  assert.throws(()=>queryUkDatabase(file,{station:'AAA',date:'2031-02-31'}));assert.equal(validUkDate('2031-02-31'),false);assert.equal(ukSeconds('99:00:00'),null);
 }));
 test('broken references never create a publishable snapshot',()=>{const dir=mkdtempSync(join(tmpdir(),'uk-fictional-bad-'));try{assert.throws(()=>buildUkDatabase(join(dir,'bad.sqlite'),pack({'stop_times.txt':'trip_id,arrival_time,departure_time,stop_id,stop_sequence\nmissing,10:00:00,10:00:00,a,1\n'}),{built}));}finally{rmSync(dir,{recursive:true,force:true});}});
+test('only explicit in-seat associations with both active calendars form a through train',()=>{
+ for(const [type,active] of [['4',true],['2',true],['4',false]])fixture(file=>{
+  const p=queryUkDatabase(file,{station:'AAA',to:'BBB',date:'2031-06-11'}).payload;
+  assert.equal(p.trips.length,type==='4'&&active?1:0);
+  if(p.trips.length){const t=p.trips[0];assert.equal(t.throughPortion,true);assert.deepEqual(t.tripIds,['C00001','C00002']);assert.equal(t.arrival.time,'12:10');assert.deepEqual(t.stops.map(s=>s.code),['AAA','CCC','BBB']);assert.equal(t.stops[1].arrival.time,'11:00');assert.equal(t.stops[1].departure.time,'11:10');}
+ },{
+  'trips.txt':'route_id,service_id,trip_id,trip_short_name,trip_headsign\nr,s,C00001,TEST1,Example West\nr,s2,C00002,TEST2,Example South\n',
+  'calendar.txt':'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\ns,1,1,1,1,1,1,1,20310601,20310630\ns2,1,1,1,1,1,1,1,20310601,20310630\n',
+  'calendar_dates.txt':'service_id,date,exception_type\n'+(active?'':'s2,20310611,2\n'),
+  'transfers.txt':'from_stop_id,to_stop_id,from_trip_id,to_trip_id,transfer_type\nc,c,C00001,C00002,'+type+'\n',
+  'stop_times.txt':'trip_id,arrival_time,departure_time,stop_id,stop_sequence,pickup_type,drop_off_type\nC00001,10:00:00,10:00:00,a,1,0,1\nC00001,11:00:00,11:00:00,c,2,1,0\nC00002,11:10:00,11:10:00,c,1,0,1\nC00002,12:10:00,12:10:00,b,2,1,0\n'
+ });
+});
 test('one shared import, hourly retry ceiling, invalid public parameters and download bounds',async()=>{
  let calls=0,release;const source=createUkTimetableSource({now:()=>Date.parse(built),worker:()=>{calls++;return new Promise(r=>release=r);}});
  const a=source.refresh(),b=source.refresh();release({});await Promise.all([a,b]);await source.refresh();assert.equal(calls,1);

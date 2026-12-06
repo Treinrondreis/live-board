@@ -23,3 +23,14 @@ Bronvermelding staat op de pagina en in de API: Rail Delivery Group via Planar N
 Eenmalige alleen-lezen bronproef op 6 december 2026: 325.004 ritten, 3.468.042 halte-events, venster 5 december 2026 t/m 5 maart 2027, volledige lokale import ongeveer 36 seconden. Een afzonderlijke importproef mat een procespiek van circa 366 MiB RSS, inclusief worker en ZIP-buffers; dit is niet het totale productiegeheugen van de app. Paddington–Bath en Inverness–Edinburgh zijn gevonden; de datumgrens weigerde juli 2027. Dit is bewijs van verwerking, geen garantie dat elke bronrit inhoudelijk correct is.
 
 Controles: node darwin-board.test.mjs, node embed-payload.test.mjs en node test-darwin-calling-points-browser.mjs (met de lokaal beschikbare browser of CI-browser). Ook node uk-timetable.test.mjs en node test-uk-timetable-browser.mjs controleren datumvenster, middernacht, rijddagen, feestdagen, eenduidigheid en interface. Alle testgegevens zijn fictief. Sanity blijft ongewijzigd.
+
+
+## Glasgow–Mallaig en gevraagde stations
+
+Alle 16 expliciet gevraagde Britse stations zijn beschikbaar in het vertrekbordenbeheer. De ontbrekende London King’s Cross (KGX), London Waterloo (WAT) en Cardiff Central (CDF) zijn toegevoegd aan de bestaande on-demand Darwin-aansluiting; geen nieuwe achtergrondpoller per station. Borden zijn bereikbaar op /embed/<station-slug>.
+
+/embed/glasgow-mallaig en /api/glasgow-mallaig-timetable tonen per geselecteerde richting en datum de doorgaande Glasgow Queen Street–Mallaig-treinen. De tabel toont bij het beginpunt alleen vertrek en bij het eindpunt alleen aankomst; tussenstations hebben beide. Maximaal vier treinkolommen per tabelblok voorkomt horizontaal schuiven in smalle embeds.
+
+De heenritten zijn in GTFS verdeeld in rijtuigdelen. Schema 2 indexeert daarom uitsluitend expliciete transfers.txt-koppelingen van type 4 (in-seat): beide ritkalenders actief, exacte koppelhaltes en juiste volgorde, maximaal één gekoppeld vervolgdeel en twee uur koppeltijd. Er worden geen aansluitingen afgeleid uit alleen passende tijden. Beide oorspronkelijke rit-ID’s en dienstdagen blijven aanwezig in de API. Een schemawijziging bouwt de index opnieuw op, ook bij ongewijzigde bronversie.
+
+Alleen-lezen bronproef: 7 december 2026 geeft drie ritten per richting, inclusief Glasgow 08:22–Mallaig 13:40. Heen/terug staan nooit door elkaar in één tabel. Tests gebruiken uitsluitend fictieve ritten en controleren expliciete koppeling versus gewone overstap, rijddagen, richtingkeuze, datumkeuze en de mobiele weergave.
