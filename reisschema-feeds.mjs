@@ -1,4 +1,6 @@
-import {unzipSync,strFromU8,Unzip,UnzipInflate} from 'fflate';
+import {createUkPlanningSource,ukEligible} from './uk-planning.mjs';
+import {unzipSync,strFromU8} from 'fflate';
+import {csv,visitZipCsv} from './gtfs-csv.mjs';
 import {createHash} from 'node:crypto';
 import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads';
 import {norm} from './reisschema-control.mjs';
@@ -6,33 +8,7 @@ import {createIrailSource} from './reisschema-irail.mjs';
 import {createSwissPlanningSource,swissEligible} from './reisschema-swiss.mjs';
 import {applyNumberPolicy,trainDigits,trainKind,numberAssessment} from './reisschema-number-policy.mjs';
 
-export function* csv(text){
- let values=[],value='',quoted=false,header;
- for(let i=0;i<=text.length;i++){
-  const c=text[i]??'\n';
-  if(c==='"'){if(quoted&&text[i+1]==='"'){value+='"';i++;}else quoted=!quoted;}
-  else if(!quoted&&(c===','||c==='\n')){values.push(value.replace(/\r$/,''));value='';if(c==='\n'){if(!header)header=values.map(x=>x.replace(/^\uFEFF/,''));else if(values.length===header.length)yield Object.fromEntries(header.map((h,j)=>[h,values[j]]));values=[];}}
-  else value+=c;
- }
-}
-// Large calendars and stop times are consumed incrementally, never retained in full.
-export function visitZipCsv(bytes,name,consume,{limit=512*1024*1024,chunkSize=65536}={}){
- let found=false,finished=false,size=0,record='',quoted=false,pendingQuote=false;
- let header;const decoder=new TextDecoder();
- const emit=()=>{if(record.length){const rows=[...csv((header?header+'\n':'')+record+'\n')];if(!header)header=record.replace(/^\uFEFF/,'');else if(rows.length===1)consume(rows[0]);else throw Error('Ongeldige CSV-regel');}record='';};
- const push=text=>{for(const ch of text){
-  if(pendingQuote){pendingQuote=false;if(ch==='"'){record+=ch;continue;}quoted=false;}
-  if(ch==='"'){record+=ch;if(quoted)pendingQuote=true;else quoted=true;}
-  else if(ch==='\n'&&!quoted)emit();else record+=ch;
-  if(record.length>65536)throw Error('CSV-regel te groot');
- }};
- const zip=new Unzip(file=>{if(file.name!==name)return;if(found)throw Error('Dubbel GTFS-bestand');found=true;
-  if(file.originalSize>limit)throw Error('GTFS-bestand te groot');
-  file.ondata=(error,data,final)=>{if(error)throw error;size+=data.length;if(size>limit)throw Error('GTFS-bestand te groot');push(decoder.decode(data,{stream:!final}));if(final){if(quoted&&!pendingQuote)throw Error('Onvolledige CSV');emit();finished=true;}};file.start();
- });zip.register(UnzipInflate);
- for(let i=0;i<bytes.length;i+=chunkSize)zip.push(bytes.subarray(i,i+chunkSize),i+chunkSize>=bytes.length);
- if(!found||!finished)throw Error('GTFS-bestand ontbreekt');
-}
+export {csv,visitZipCsv} from './gtfs-csv.mjs';
 export function gtfsClock(day,value){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!/^\d{1,3}:[0-5]\d:[0-5]\d$/.test(value||''))return null;
  const [h,m]=value.split(':').map(Number);return {date:new Date(Date.parse(day)+Math.floor(h/24)*86400000).toISOString().slice(0,10),time:String(h%24).padStart(2,'0')+':'+String(m).padStart(2,'0')};
@@ -195,9 +171,10 @@ export function createPlanningSources({env=process.env,fetcher=fetch,clock=Date.
  return {
   async prepare(legs,heartbeat=async()=>{}){
    const outputs=[],statuses=[],refreshed=new Set();
+   const uk=createUkPlanningSource({now:clock});
    const irail=createIrailSource({fetcher,clock});
    const swiss=createSwissPlanningSource({env,fetcher,clock});
-   const feeds=[{kind:'iff',name:'NDOV IFF',url:'https://data.ndovloket.nl/ns/ns-latest.zip'},
+   const feeds=[{kind:'uk',name:'GB Transit / RDG'},{kind:'iff',name:'NDOV IFF',url:'https://data.ndovloket.nl/ns/ns-latest.zip'},
     ...(enabled()?[{kind:'gtfs',name:'GTFS.de',url:'https://download.gtfs.de/treinrondreis/latest.zip',headers:{Authorization:'Basic '+Buffer.from((env.REISSCHEMA_PATRICK_USER||'')+':'+(env.REISSCHEMA_PATRICK_PASSWORD||'')).toString('base64')}}]:[]),
     ...(env.REISSCHEMA_SNCF_ENABLED==='1'?[{kind:'gtfs',name:'SNCF GTFS',url:'https://eu.ftp.opendatasoft.com/sncf/plandata/Export_OpenData_SNCF_GTFS_NewTripId.zip'}]:[]),
     ...(env.REISSCHEMA_IRAIL_ENABLED==='1'?[{kind:'irail',name:'iRail'}]:[]),
@@ -205,8 +182,8 @@ export function createPlanningSources({env=process.env,fetcher=fetch,clock=Date.
     ...(env.REISSCHEMA_NMBS_ENABLED==='1'&&env.BMC_PARTNER_KEY?[{kind:'gtfs',name:'NMBS GTFS',fallback:true,url:'https://api-management-opendata-production.azure-api.net/api/gtfs/feed/nmbssncb/static',headers:{'bmc-partner-key':env.BMC_PARTNER_KEY}}]:[])];
    const load=async(source,rowsToCheck)=>{
     await heartbeat();
-    if(['irail','swiss'].includes(source.kind)){
-     const rows={};for(const leg of rowsToCheck)rows[leg.leg_id]=await (source.kind==='swiss'?swiss:irail).lookup(leg,heartbeat);
+    if(['irail','swiss','uk'].includes(source.kind)){
+     const rows={};for(const leg of rowsToCheck)rows[leg.leg_id]=await (source.kind==='swiss'?swiss:source.kind==='uk'?uk:irail).lookup(leg,heartbeat);
      return {rows,status:{name:source.name,status:Object.values(rows).some(r=>r.observation)?'ready':'unavailable',matched:Object.values(rows).filter(r=>r.observation).length}};
     }
     try{const {bytes,modified}=await download(source.url,source.headers||{},fetcher,clock()),meta={name:source.name,hash:createHash('sha256').update(bytes).digest('hex'),loadedAt:new Date(clock()).toISOString(),modified};
@@ -216,7 +193,7 @@ export function createPlanningSources({env=process.env,fetcher=fetch,clock=Date.
    };
    for(const source of feeds){
     const irailIndex=feeds.findIndex(f=>f.kind==='irail');
-    const eligible=legs.filter(l=>source.kind==='swiss'?swissEligible(l):(l.transport_type||'train')==='train');
+    const eligible=legs.filter(l=>source.kind==='uk'?ukEligible(l):source.kind==='swiss'?swissEligible(l):(l.transport_type||'train')==='train');
     const selected=source.fallback&&irailIndex>=0?eligible.filter(l=>!outputs[irailIndex]?.[l.leg_id]?.observation):eligible;
     const loaded=selected.length?await load(source,selected):{rows:{},status:{name:source.name,status:'not_needed',matched:0}};
     outputs.push(loaded.rows);statuses.push(loaded.status);
