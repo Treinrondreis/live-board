@@ -18,9 +18,8 @@
    const r=await fetch('/api/glasgow-mallaig-timetable?'+params,{signal:controller.signal}),p=await r.json();if(current!==request)return;
    if(p.meta){$('date').min=p.meta.start;$('date').max=p.meta.end;}
    if(!r.ok){if(r.status===503&&retries++<12)retryTimer=setTimeout(()=>void load(true),5000);throw Error(p.error||'Dienstregeling tijdelijk niet beschikbaar.');}
-   $('title').textContent=p.title;$('status').textContent=p.trips.length+' treinen · '+p.date+'. '+p.notice;
+   $('title').textContent=p.title;$('status').textContent=p.trips.length+' treinen';
    payload=p;render();
-   $('details').textContent='Bronversie '+p.meta.version+' · bijgewerkt '+new Date(p.meta.built).toLocaleString('nl-NL')+' · dekking '+p.meta.start+' t/m '+p.meta.end+'. Geplande tijden; realtime-uitval en vertraging staan op het vertrekbord.';
   }catch(e){if(current===request&&e.name!=='AbortError')$('status').textContent=e.message;}
  }
  document.querySelector('form').addEventListener('submit',e=>{e.preventDefault();void load();});$('date').addEventListener('change',()=>void load());$('direction').addEventListener('change',()=>void load());$('toggle-stops').addEventListener('click',()=>{allStops=!allStops;render();});render();void load();
