@@ -43,6 +43,6 @@ Standaard acht hoofdhaltes: Glasgow Queen Street, Crianlarich, Rannoch, Corrour,
 Per richting wordt de bestaande bronselectie aangevuld met Fort William–Mallaig of Mallaig–Fort William. Overlappende trip-ID’s én dienstdagen voorkomen dubbele kolommen voor het lokale deel van een doorgaande trein. Lokale treinen krijgen een label; buiten hun eigen traject staan streepjes, en op hun eigen beginpunt is er geen aankomst, op hun eindpunt geen vertrek. Twee verschillende bronversies worden niet gemengd. Kolommen staan op tijdsvolgorde aan de Mallaig-zijde.
 
 
-### Sleeperkolom
+### Selectie zonder sleeper
 
-De selectie bevat ook gepubliceerde ritten Glasgow Queen Street–Fort William en de terugrichting, zonder de reeds getoonde doorgaande treinen te verdubbelen. De operatornaam identificeert Caledonian Sleeper; de kolom vermeldt Tot/Vanaf Fort William. Voor een trein die daar eindigt staan geen vertrektijd of Mallaig-tijden. Bronproef 7 december 2026: Caledonian Sleeper 05:48–10:00, naast drie doorgaande Glasgow-treinen en de lokale Fort William–Mallaig-trein (vijf kolommen totaal, in begrensde tabelblokken). Alleen ritten die op de gekozen datum in de bron staan worden getoond.
+De Glasgow–Mallaig-tabel bevat doorgaande treinen en lokale Fort William–Mallaig-treinen, maar geen Caledonian Sleeper. De extra selectie Glasgow–Fort William vervalt. Datumkeuze, richtingen, compacte haltes en lokale treinen blijven behouden. De algemene Britse dienstregeling en vertrekborden behouden hun eigen volledige selectie.
