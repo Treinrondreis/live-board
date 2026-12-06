@@ -263,14 +263,15 @@ async function pgSchema(){
     );
 
     CREATE INDEX IF NOT EXISTS idx_service_runs_date_train ON service_runs(service_date,train_number,source_id);
-    CREATE INDEX IF NOT EXISTS idx_service_runs_seen ON service_runs(last_seen_at DESC);
+    -- Nooit gebruikt om op te zoeken (0 scans), wel bij elke upsert bijgewerkt: weg.
+    DROP INDEX IF EXISTS idx_service_runs_seen;
     CREATE INDEX IF NOT EXISTS idx_event_obs_train_date ON event_observations(service_date,train_number,observed_at DESC);
     CREATE INDEX IF NOT EXISTS idx_event_obs_station ON event_observations(station_name,observed_at DESC);
     CREATE INDEX IF NOT EXISTS idx_event_obs_service ON event_observations(service_uid,station_name,event_mode,observed_at DESC);
     CREATE INDEX IF NOT EXISTS idx_event_obs_source ON event_observations(source_id,observed_at DESC);
     CREATE INDEX IF NOT EXISTS idx_event_obs_retention ON event_observations(source_id,service_date,category);
     CREATE INDEX IF NOT EXISTS idx_service_runs_retention ON service_runs(source_id,service_date,category);
-    CREATE INDEX IF NOT EXISTS idx_event_state_seen ON event_current_state(source_id,last_seen_at DESC);
+    DROP INDEX IF EXISTS idx_event_state_seen;
     CREATE INDEX IF NOT EXISTS idx_migration_errors_name ON migration_errors(migration_name,legacy_id);
   `);
 }
@@ -325,14 +326,15 @@ function sqliteSchema(){
       error_text TEXT NOT NULL,created_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_service_runs_date_train ON service_runs(service_date,train_number,source_id);
-    CREATE INDEX IF NOT EXISTS idx_service_runs_seen ON service_runs(last_seen_at DESC);
+    -- Nooit gebruikt om op te zoeken (0 scans), wel bij elke upsert bijgewerkt: weg.
+    DROP INDEX IF EXISTS idx_service_runs_seen;
     CREATE INDEX IF NOT EXISTS idx_event_obs_train_date ON event_observations(service_date,train_number,observed_at DESC);
     CREATE INDEX IF NOT EXISTS idx_event_obs_station ON event_observations(station_name,observed_at DESC);
     CREATE INDEX IF NOT EXISTS idx_event_obs_service ON event_observations(service_uid,station_name,event_mode,observed_at DESC);
     CREATE INDEX IF NOT EXISTS idx_event_obs_source ON event_observations(source_id,observed_at DESC);
     CREATE INDEX IF NOT EXISTS idx_event_obs_retention ON event_observations(source_id,service_date,category);
     CREATE INDEX IF NOT EXISTS idx_service_runs_retention ON service_runs(source_id,service_date,category);
-    CREATE INDEX IF NOT EXISTS idx_event_state_seen ON event_current_state(source_id,last_seen_at DESC);
+    DROP INDEX IF EXISTS idx_event_state_seen;
     CREATE INDEX IF NOT EXISTS idx_migration_errors_name ON migration_errors(migration_name,legacy_id);
   `);
   const cols=sqlite.prepare("PRAGMA table_info(event_observations)").all().map(r=>r.name);

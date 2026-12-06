@@ -27,7 +27,7 @@ export function punctualityLegMatches(row,leg){
 const schema=`CREATE TABLE IF NOT EXISTS punctuality_events (
  event_id TEXT PRIMARY KEY,identity_key TEXT NOT NULL,state_hash TEXT NOT NULL,train_number TEXT NOT NULL,planned_at BIGINT NOT NULL,
  first_seen_at BIGINT NOT NULL,last_seen_at BIGINT NOT NULL,payload TEXT NOT NULL);
- CREATE INDEX IF NOT EXISTS punctuality_event_identity ON punctuality_events(identity_key,last_seen_at);
+ DROP INDEX IF EXISTS punctuality_event_identity;
  CREATE INDEX IF NOT EXISTS punctuality_train_date ON punctuality_events(train_number,planned_at);
  CREATE TABLE IF NOT EXISTS punctuality_current (
  identity_key TEXT PRIMARY KEY,event_id TEXT NOT NULL,state_hash TEXT NOT NULL,last_seen_at BIGINT NOT NULL);
