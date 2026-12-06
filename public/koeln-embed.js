@@ -134,7 +134,7 @@ function renderFull(){
     <div class="destination">${destinationLabel(t)}</div>
     <div class="track"><span class="mobile-track-label">${t.transportMode==='water'?'steiger':'spoor'} </span><strong>${esc(t.track||"—")}</strong></div>
     <div class="status ${statusClass(t)}">${esc(statusText(t))}</div>
-  </div>`).join(""):'<div class="empty">'+(data?.layout==='all-departures'&&data.status==='starting'?'Vertrekken laden…':esc(group?.notice||'Geen actuele vertrekken gevonden.'))+'</div>';
+  </div>`).join(""):'<div class="empty">'+(data?.layout==='all-departures'&&data.status!=='ready'?(data.status==='starting'?'Vertrekken laden…':'Vertrekgegevens tijdelijk niet beschikbaar. We proberen het automatisch opnieuw.'):esc(group?.notice||'Geen actuele vertrekken gevonden.'))+'</div>';
   bindCallingPoints(fullRowsEl);
 }
 toggleFull.addEventListener("click",()=>{
@@ -152,7 +152,7 @@ async function refresh(){
   const sequence=++requestSequence;
   const full=!fullEl.hidden;
   try{
-    const r=await fetch(`/api/views/${stationPageId}?embed=${full?"full":"quick"}&tab=${activeTab}&limit=${fullLimit}`,{cache:"no-store"});
+    const r=await fetch(`/api/views/${stationPageId}?embed=${full?"full":"quick"}&tab=${activeTab}&limit=${fullLimit}`,{cache:"no-store",signal:AbortSignal.timeout(20000)});
     const p=previewPayload||await r.json();
     if(sequence!==requestSequence)return;
     if(!r.ok)throw new Error(p.error||`HTTP ${r.status}`);
@@ -191,12 +191,18 @@ async function refresh(){
       ?`bijgewerkt ${new Intl.DateTimeFormat("nl-NL",{hour:"2-digit",minute:"2-digit",timeZone:p.country==="GB"?"Europe/London":p.country==="DK"?"Europe/Copenhagen":undefined}).format(d)}${p.country==="GB"?" Britse tijd":""}`
       :"actueel";
     if((["BE","NO","IT","FR","ES","SE","AT","GB","DK"].includes(p.country)||p.source?.includes("OJP"))&&p.status!=="ready")scanStatus.textContent=p.status==="starting"?(showAll?"vertrekken laden…":"dienstregeling laden…"):"realtime tijdelijk niet beschikbaar";
+    scanStatus.closest('.live').classList.toggle('unavailable',p.status!=="ready"&&p.status!==undefined);
   }catch(e){
+    if(sequence!==requestSequence)return;
     scanStatus.textContent="tijdelijk niet beschikbaar";
+    scanStatus.closest('.live').classList.add('unavailable');
     if(!data)quickEl.innerHTML=`<div class="empty">${esc(e.message)}</div>`;
   }
 }
 refresh();setInterval(refresh,20000);
+// Mobile browsers suspend background timers; catch up when returning online.
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
+window.addEventListener('online',()=>void refresh());
 
 // Measure the content, not the iframe viewport: this also allows shrinking after collapse.
 let lastEmbedHeight=0,embedFrame=0;

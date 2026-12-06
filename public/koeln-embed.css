@@ -157,3 +157,4 @@ body[data-departure-layout=all] .full-row .destination{font-weight:700}
 body[data-departure-layout=all] .tabs{flex-wrap:wrap}
 
 .calling-points{font-size:12px;font-weight:400;margin-top:5px;max-width:100%}.calling-points summary{cursor:pointer;color:var(--blue);font-weight:500}.calling-points ol{list-style:none;padding:0;margin:6px 0}.calling-points li{display:grid;grid-template-columns:minmax(80px,1fr) auto;gap:3px 8px;padding:5px 0;border-top:1px solid var(--line)}.calling-points .calling-status{grid-column:1/-1;color:var(--muted);font-size:11px}.calling-points .stop-cancelled,.calling-points .stop-cancelled .calling-status{color:var(--red)}.calling-points small{font-size:10px;color:var(--muted)}
+.live.unavailable i{background:#b97700}

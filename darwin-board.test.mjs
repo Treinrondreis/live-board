@@ -103,3 +103,33 @@ test('calling-at filter matches real calls, retains canceled calls and excludes 
 test('valid empty boards differ from an explicit source-unavailable response',async()=>{
  for(const [available,status] of [[true,'ready'],[false,'unavailable']]){const board=createDarwinBoards({apiKey:()=>'fictional-key',nextApiKey:()=>'',reportFailure:()=>{},fetchBoard:async()=>({ok:true,json:async()=>({crs:'YRK',trainServices:[],areServicesAvailable:available})})});const p=await board('york',{waitForData:true});assert.equal(p.status,status);assert.equal(p.departures.all.length,0);}
 });
+
+test('timeout on detailed operation falls back to the basic board in the same refresh',async()=>{
+ let requests=0;const board=createDarwinBoards({apiKey:()=>'fictional-key',nextApiKey:()=>'',reportFailure:()=>{},fetchBoard:async url=>{
+ requests++;if(url.includes('GetDepBoardWithDetails'))throw new DOMException('Test timeout','TimeoutError');
+ return {ok:true,json:async()=>({crs:'YRK',trainServices:[{serviceID:'fictional',std:'12:00',etd:'On time'}]})};
+ }});const p=await board('york',{waitForData:true});assert.equal(p.status,'ready');assert.equal(p.departures.all.length,1);assert.equal(requests,2);
+});
+
+test('transient failures retry after 15, 30 and 60 seconds with single flight and success reset',async()=>{
+ let now=Date.parse('2026-07-01T10:00:00Z'),requests=0,fail=true;
+ const board=createDarwinBoards({clock:()=>now,apiKey:()=>'fictional-key',nextApiKey:()=>'',reportFailure:()=>{},fetchBoard:async()=>{requests++;return fail?{ok:false,status:503}:{ok:true,json:async()=>({crs:'YRK',trainServices:[]})};}});
+ for(const delay of [15000,30000,60000]){
+  assert.equal((await board('york',{waitForData:true})).status,'unavailable');const before=requests;
+  now+=delay-1;await board('york');assert.equal(requests,before);
+  now++;await Promise.all([board('york'),board('york')]);await settled();assert.equal(requests,before+2);
+ }
+ fail=false;now+=60000;assert.equal((await board('york',{waitForData:true})).status,'ready');
+ const before=requests;now+=59999;await board('york');assert.equal(requests,before);
+});
+
+test('quota/authentication failures retain their minute cooldown and recent rows survive failure',async()=>{
+ for(const status of [401,429]){
+  let now=Date.parse('2026-07-01T10:00:00Z'),requests=0;
+  const board=createDarwinBoards({clock:()=>now,apiKey:()=>'fictional-key',nextApiKey:()=>'',reportFailure:()=>{},fetchBoard:async()=>{requests++;return requests===1?{ok:true,json:async()=>({crs:'YRK',trainServices:[{serviceID:'fictional',std:'11:05',etd:'On time'}]})}:{ok:false,status};}});
+  const ready=await board('york',{waitForData:true});now+=60000;await board('york');await settled();
+  const p=await board('york');assert.deepEqual(p.departures,ready.departures);assert.equal(p.lastScanAt,ready.lastScanAt);
+  now+=15000;await board('york');assert.equal(requests,2);now+=45000;await board('york');await settled();assert.equal(requests,3);
+  now+=180000;const stale=await board('york');assert.equal(stale.status,'unavailable');assert.equal(stale.departures.all.length,0);
+ }
+});
