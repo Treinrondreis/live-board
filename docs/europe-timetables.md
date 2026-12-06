@@ -1,0 +1,46 @@
+# European timetable embeds
+
+Four date-selectable, direction-separated pages use the existing red/blue embed styles:
+
+- `/embed/brussel-lyon`
+- `/embed/brussel-montpellier` (continues to the actual published terminus)
+- `/embed/basel-milaan`
+- `/embed/hamburg-kopenhagen`
+
+`GET /api/europe-timetable?route=<slug>&date=YYYY-MM-DD&direction=out|back`
+returns planned calls, explicitly distinguished from realtime. Endpoint rows show
+departure/arrival only; actual intermediate calls have separate arrival and departure
+rows. A station not called at is a dash. Different physical stations are separate.
+Only direct trips are selected; timetable segments are never joined by proximity.
+
+## Sources and resource limits
+
+SNCF's public national GTFS supplies the Brussels routes. Rejseplanen's public
+GTFS supplies Hamburg–København. The source calendars, exceptions, pickup/dropoff
+restrictions, and feed window determine available dates. No hardcoded timetable year.
+Only trips calling Brussels/Hamburg are retained. The complete national stop-times
+table is parsed incrementally in an isolated 256 MB worker, then discarded.
+ZIP download ceiling 96 MiB; decoded stop-times ceiling 3 GiB; import timeout five
+minutes. Only one import runs at a time. SQLite snapshots remain outside Git, under
+`EUROPE_TIMETABLE_CACHE_DIR` or the process temporary directory.
+
+Refresh on use after 24 hours; one request per source is coalesced, failures back
+off for 15 minutes. A valid previous index can answer for up to seven days while
+refresh runs. Cold starts return 503 and the page retries for up to five minutes.
+Reads are serialized in 64 MB workers with a 15-second timeout; eight pending reads,
+64 bounded response-cache entries. Inputs allow only configured routes, directions,
+valid dates from seven days ago to two years ahead. Upstream data and labels are
+escaped before rendering. No arbitrary feed URL is accepted from a visitor.
+
+Basel–Milano uses the existing authenticated OJP/SBB connection: a fixed Basel
+departure or arrival board, with full onward or previous calls, filtered for direct
+EC trains. It shares the existing persistent six-hour/eight-date cache per board,
+serialized requests and 1,000/day ceiling with the Swiss bus/boat embeds. It does
+not import the large Swiss national GTFS: that source often ends at the border.
+Missing complete Italian calls produces an explicit unavailable message, never
+fabricated Italian times or a claim that no train exists. No credentials enter
+the public response, logs, test fixtures or Git. No Sanity writes or configuration
+changes are involved.
+
+Tests: `node europe-timetable.test.mjs`, `node test-europe-timetable-browser.mjs`.
+All fixtures are fictional; live source probes are kept outside the repository.
