@@ -2,7 +2,7 @@ import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads';
 import {mkdir,readFile,writeFile,rename,rm} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
-import {buildUkDatabase,queryUkDatabase,validUkDate} from './uk-timetable-db.mjs';
+import {buildUkDatabase,queryUkDatabase,validUkDate,UK_SCHEMA} from './uk-timetable-db.mjs';
 
 const root='https://github.com/planarnetwork/gb-transit/releases/latest/download/';
 export async function boundedUkDownload(url,limit,fetcher=fetch){
@@ -19,7 +19,7 @@ async function importUk({directory,now}){
  const built=Date.parse(metadata.built);
  if(!Number.isFinite(built)||now-built>3*86400000||built>now+300000)throw Error('Britse bron niet actueel bevestigd');
  const metaPath=join(directory,'meta.json'),filename=join(directory,'timetable.sqlite');
- try{const old=JSON.parse(await readFile(metaPath,'utf8'));if(old.built===metadata.built){queryUkDatabase(filename,{station:'PAD',date:old.start,limit:1,includeStops:false});return old;}}catch{/* Build a complete new snapshot. */}
+ try{const old=JSON.parse(await readFile(metaPath,'utf8'));if(old.schema===UK_SCHEMA&&old.built===metadata.built){queryUkDatabase(filename,{station:'PAD',date:old.start,limit:1,includeStops:false});return old;}}catch{/* Build a complete new snapshot. */}
  let holidays=[],holidaysAvailable=false;
  try{const h=JSON.parse((await boundedUkDownload('https://www.gov.uk/bank-holidays.json',256*1024)).toString());holidays=[...new Set(['england-and-wales','scotland'].flatMap(region=>h[region]?.events?.map(e=>e.date)||[]))];holidaysAvailable=['england-and-wales','scotland'].every(region=>h[region]?.events?.length)&&holidays.every(validUkDate);}catch{/* No automatic confirmation without a holiday calendar. */}
  const bytes=await boundedUkDownload(root+'gtfs.zip',40*1024*1024),temporary=join(directory,'building.sqlite');
@@ -53,7 +53,7 @@ export function createUkTimetableSource({directory=process.env.UK_TIMETABLE_CACH
   pending++;
   const work=tail.catch(()=>{}).then(async()=>{
    let meta;try{meta=JSON.parse(await readFile(join(directory,'meta.json'),'utf8'));}catch{}
-   if(!meta||now()-Date.parse(meta.built)>3*86400000){void refresh().catch(()=>{});return {status:503,payload:{error:'De Britse dienstregeling wordt bijgewerkt of is nog niet beschikbaar.'}};}
+   if(!meta||meta.schema!==UK_SCHEMA||now()-Date.parse(meta.built)>3*86400000){void refresh().catch(()=>{});return {status:503,payload:{error:'De Britse dienstregeling wordt bijgewerkt of is nog niet beschikbaar.'}};}
    if(now()-lastAttempt>=3600000)void refresh().catch(()=>{});
    try{return await worker({action:'query',filename:join(directory,'timetable.sqlite'),selection},15000);}catch{return {status:503,payload:{error:'Britse dienstregeling tijdelijk niet beschikbaar.'}};}
   }).finally(()=>{pending--;});tail=work;return work;

@@ -1,3 +1,4 @@
+import {createWestHighlandTimetable} from './uk-west-highland.mjs';
 import {ukTimetableSource} from './uk-timetable-source.mjs';
 import {createSwissTimetableSource} from './swiss-timetable-source.mjs';
 import {createSwissTimetable} from './swiss-timetable.mjs';
@@ -1117,10 +1118,16 @@ const handleTravellers=createTravellersHandler(createTravellersService({measurem
 
 const swissTimetable=createSwissTimetable(createSwissTimetableSource());
 const sjTimetable=createSjTimetable(requestSwedishData);
+const westHighlandTimetable=createWestHighlandTimetable();
 const server=http.createServer(async(req,res)=>{
   enableCompression(req,res);
   try{
     const url=new URL(req.url,`http://${req.headers.host}`);
+    if(req.method==='GET'&&url.pathname==='/api/glasgow-mallaig-timetable'){
+      const result=await westHighlandTimetable({date:url.searchParams.get('date')||undefined,direction:url.searchParams.get('direction')||undefined});
+      res.setHeader('Cache-Control','no-store');return sendJson(res,result.status,result.payload);
+    }
+    if(req.method==='GET'&&['/embed/glasgow-mallaig','/embed/glasgow-mallaig/'].includes(url.pathname))return sendFile(res,path.join(publicDir,'glasgow-mallaig.html'));
     if(req.method==='GET'&&url.pathname==='/api/uk-timetable'){
       const result=await ukTimetableSource.query({station:url.searchParams.get('station')||'PAD',to:url.searchParams.get('to')||undefined,date:url.searchParams.get('date')||new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/London',dateStyle:'short'}).format(new Date()),offset:Number(url.searchParams.get('offset')||0),limit:Number(url.searchParams.get('limit')||100)});
       res.setHeader('Cache-Control','no-store');return sendJson(res,result.status,result.payload);
