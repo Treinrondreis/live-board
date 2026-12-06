@@ -23,12 +23,14 @@ test('local portions are deduplicated against through IDs and retain blanks outs
 test('route bounds, direction and incomplete source responses remain explicit',async()=>{
  const selections=[];const get=createWestHighlandTimetable({query:async q=>{selections.push(q);return {status:200,payload:{trips:[],hasMore:false,notice:''}};}});
  assert.equal((await get({date:'2031-02-31'})).status,400);assert.equal((await get({date:'2031-06-11',direction:'both'})).status,400);
- await get({date:'2031-06-11',direction:'back'});assert.equal(selections[0].station,'MLG');assert.equal(selections[0].to,'GLQ');
+ await get({date:'2031-06-11',direction:'back'});assert.equal(selections[0].station,'MLG');assert.equal(selections[0].to,'GLQ');assert.equal(selections.length,2);assert.equal(selections[1].to,'FTW');
  const missing=createWestHighlandTimetable({query:async()=>({status:422,payload:{error:'outside'}})});assert.equal((await missing({date:'2031-06-11'})).status,422);
 });
-test('sleeper to Fort William has no departure there or invented Mallaig times',()=>{
+test('Caledonian Sleeper is excluded in both directions while the local train remains',()=>{
  const sleeper={tripId:'sleeper-test',operator:'Caledonian Sleeper',stops:[stops[0],stops[1],{code:'FTW',name:'Fort William Test',arrival:time('12:00'),departure:time('12:00')}]};
- const p=westHighlandTable({trips:[sleeper]},'out');assert.equal(p.trips.length,1);assert.equal(p.trips[0].sleeper,true);assert.equal(p.trips[0].partialLabel,'Tot Fort William');
- assert.equal(p.rows.find(r=>r.code==='FTW'&&r.event==='arrival').times[0].time,'12:00');assert.equal(p.rows.find(r=>r.code==='FTW'&&r.event==='departure').times[0],null);assert.equal(p.rows.find(r=>r.code==='MLG').times[0],null);
- const back=westHighlandTable({trips:[{...sleeper,stops:[sleeper.stops[2],stops[1],stops[0]]}]},'back');assert.equal(back.trips[0].partialLabel,'Vanaf Fort William');assert.equal(back.rows[0].times[0],null);
+ const local={tripId:'local-test',operator:'Test Rail',stops:[sleeper.stops[2],stops[2]]};
+ for(const direction of ['out','back']){
+  const trips=[sleeper,local].map(t=>({...t,stops:direction==='back'?[...t.stops].reverse():t.stops}));
+  const p=westHighlandTable({trips},direction);assert.equal(p.trips.length,1);assert.equal(p.trips[0].tripId,'local-test');assert.equal(p.trips[0].local,true);assert.doesNotMatch(p.notice,/Sleeper/);
+ }
 });
