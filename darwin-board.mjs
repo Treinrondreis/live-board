@@ -1,4 +1,4 @@
-const endpoint = 'https://api1.raildata.org.uk/1010-live-departure-board-dep1_2/LDBWS/api/20220120/GetDepartureBoard';
+const endpoint = 'https://api1.raildata.org.uk/1010-live-departure-board-dep1_2/LDBWS/api/20220120/';
 export const darwinStations = Object.freeze({
   'london-paddington': { crs: 'PAD', name: 'London Paddington' },
   york: { crs: 'YRK', name: 'York' },
@@ -49,6 +49,31 @@ function reading(service, key, reference) {
   return { time: timeFormat.format(new Date(timestamp)).slice(0, 5), timestamp };
 }
 
+// Public calling-point times are generic call times, not separately identified
+// arrivals/departures. Keep that distinction in the API and presentation.
+function callingPoints(service, reference) {
+  const available=Array.isArray(service.subsequentCallingPoints);
+  const points=[];
+  for(const [branch,group] of (available?service.subsequentCallingPoints:[]).entries()){
+    let previous=reference;
+    for(const point of Array.isArray(group?.callingPoint)?group.callingPoint:[]){
+      if(!point||point.isPass||!point.locationName||!point.crs)continue;
+      const planned=reading(point,'st',previous);
+      if(planned)previous=planned.timestamp;
+      const actual=planned?reading(point,'at',planned.timestamp):null;
+      const expected=planned?(String(point.et||'').trim().toLowerCase()==='on time'&&point.etSpecified!==false?planned:reading(point,'et',planned.timestamp)):null;
+      const cancelled=group.assocIsCancelled===true||point.isCancelled===true;
+      points.push({name:String(point.locationName),code:String(point.crs),plannedTime:planned?.time||null,
+        time:cancelled?null:actual?.time||expected?.time||null,realtimeKind:actual?'actual':expected?'expected':'unknown',
+        delay:planned&&(actual||expected)?Math.round(((actual||expected).timestamp-planned.timestamp)/60000):null,
+        cancelled,changeRequired:group.serviceChangeRequired===true,branch});
+      if(points.length>=100)break;
+    }
+    if(points.length>=100)break;
+  }
+  return {callingPoints:points,callingPointsAvailable:available};
+}
+
 function normalizeDeparture(service, now) {
   if (!service || service.serviceIsSupressed || service.serviceIsSuppressed || service.isPass) return null;
   const planned = reading(service, 'std', now);
@@ -64,10 +89,11 @@ function normalizeDeparture(service, now) {
   const destinationNames = Array.isArray(destinations) ? destinations.map(stop => stop?.locationName).filter(Boolean) : [];
   const viaLabels = Array.isArray(destinations) ? [...new Set(destinations.map(stop => stop?.via?.trim()).filter(Boolean))] : [];
   const to = destinationNames.join(' / ');
+  const calls = callingPoints(service, planned.timestamp);
   const delay = expected ? Math.round((expected.timestamp - planned.timestamp) / 60000) : null;
   return {
     id: String(service.serviceID || service.rid || [service.uid, planned.timestamp, to].join('|')),
-    source: 'DARWIN', destinationNames, viaLabels, operator: service.operator, train: service.operator || 'Trein', number: '', category: '',
+    source: 'DARWIN', ...calls, destinationNames, viaLabels, operator: service.operator, train: service.operator || 'Trein', number: '', category: '',
     plannedTime: planned.time, time: cancelled ? planned.time : expected?.time || planned.time,
     to: to || 'Onbekend', track: service.platformIsHidden ? '—' : service.platform || '—',
     cancelled, delay, hasRealtime: Boolean(expected || cancelled || delayed),
@@ -82,6 +108,7 @@ export function createDarwinBoards({
   fetchBoard = globalThis.fetch,
   clock = Date.now,
   apiKey = () => process.env.RDM_LDB_API_KEY,
+  nextApiKey = () => process.env.RDM_LDB_NEXT_API_KEY,
   reportFailure = (crs, reason) => console.warn('[Darwin LDB] '+crs+' '+reason),
 } = {}) {
   const cache = new Map();
@@ -90,16 +117,33 @@ export function createDarwinBoards({
       const key = apiKey()?.trim();
       if (!key) return reportFailure(station.crs, 'missing-key');
       const now = clock();
-      const url = endpoint + '/' + station.crs + '?numRows=30';
-      const response = await fetchBoard(url, {
-        headers: { 'x-apikey': key, Accept: 'application/json' },
-        redirect: 'error', signal: AbortSignal.timeout(8000),
-      });
-      if (!response.ok) return reportFailure(station.crs, 'HTTP '+response.status);
-      const data = await response.json();
-      if (data?.crs !== station.crs || (data.trainServices != null && !Array.isArray(data.trainServices))) return reportFailure(station.crs, 'invalid-board');
-      if (!Object.hasOwn(data, 'trainServices') && !data.generatedAt) return reportFailure(station.crs, 'missing-board');
-      entry.rows = (data.trainServices || []).map(service => normalizeDeparture(service, now)).filter(Boolean)
+      const options={headers:{'x-apikey':key,Accept:'application/json'},redirect:'error'};
+      let data;
+      // One detailed board request supplies all upcoming calls. Fall back only
+      // when that operation is unavailable; never make a request per train.
+      for(const operation of ['GetDepBoardWithDetails','GetDepartureBoard']){
+        const response=await fetchBoard(endpoint+operation+'/'+station.crs+'?numRows=30',{...options,signal:AbortSignal.timeout(8000)});
+        if(!response.ok){
+          if(operation==='GetDepBoardWithDetails'&&[400,403,404,405,500,502,503,504].includes(response.status))continue;
+          return reportFailure(station.crs,'HTTP '+response.status);
+        }
+        data=await response.json();
+        if(data?.crs!==station.crs||(data.trainServices!=null&&!Array.isArray(data.trainServices))||(!Object.hasOwn(data,'trainServices')&&!data.generatedAt))return reportFailure(station.crs,'invalid-board');
+        if(data.areServicesAvailable===false||data.servicesAreUnavailable===true)return reportFailure(station.crs,'services-unavailable');
+        break;
+      }
+      if(!data)return reportFailure(station.crs,'request-failed');
+      const services=data.trainServices||[];
+      const details=new Map();
+      const nextKey=nextApiKey()?.trim();
+      const targets=[...new Set(services.filter(t=>!Array.isArray(t.subsequentCallingPoints)).flatMap(t=>(t.destination||[]).map(d=>d.crs)).filter(code=>/^[A-Z]{3}$/.test(code)))].slice(0,15);
+      if(nextKey&&targets.length){
+        try{
+          const response=await fetchBoard('https://api1.raildata.org.uk/1010-live-next-departure-board1_1/LDBWS/api/20220120/GetNextDeparturesWithDetails/'+station.crs+'/'+targets.join(','),{headers:{'x-apikey':nextKey,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(8000)});
+          if(response.ok){const next=await response.json();if(next?.crs===station.crs&&Array.isArray(next.departures))for(const d of next.departures){const t=d?.service;if(t?.serviceID&&Array.isArray(t.subsequentCallingPoints))details.set(String(t.serviceID),t);}}
+        }catch{/* Keep the complete basic board when optional details fail. */}
+      }
+      entry.rows = services.map(service => {const row=normalizeDeparture(service,now),detail=details.get(String(service.serviceID));if(row&&detail&&detail.std===service.std&&!row.callingPointsAvailable)Object.assign(row,callingPoints(detail,row.plannedTimestamp));return row;}).filter(Boolean)
         .sort((a, b) => a.plannedTimestamp - b.plannedTimestamp);
       entry.updated = now;
     } catch (error) {
@@ -127,7 +171,7 @@ export function createDarwinBoards({
       source: 'National Rail Darwin', page, station: station.name, title: station.name, country: 'GB', layout: 'all-departures',
       lastScanAt: entry.updated === null ? null : new Date(entry.updated).toISOString(),
       status: starting ? 'starting' : age < 120000 ? 'ready' : 'unavailable',
-      notice: !starting && age >= 120000 ? 'Live vertrekgegevens tijdelijk niet beschikbaar.' : '',
+      notice: !starting && age >= 120000 ? 'Live vertrekgegevens tijdelijk niet beschikbaar.' : rows.some(r=>!r.callingPointsAvailable)?'Niet alle tussenstops zijn beschikbaar.':'' ,
       departures: { all: rows, fernverkehr: [], regional: [] },
     };
   };

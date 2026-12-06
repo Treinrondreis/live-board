@@ -52,12 +52,12 @@ export function validateBoardSettings(page,input){
  if(!Object.hasOwn(catalog,page)||!input||typeof input!=='object'||Array.isArray(input))throw Error('Ongeldige instellingen');
  const result=defaultBoardSettings(page);result.title=cleanText(input.title,120)||result.title;result.footer=cleanText(input.footer,1500);result.enabled=input.enabled!==false;result.name=cleanText(input.name,80);if(catalog[page].sourcePage)result.sourcePage=catalog[page].sourcePage;
  if(!Array.isArray(input.directions)||input.directions.length>40)throw Error('Gebruik maximaal 40 richtingsfilters.');
- const allowed=['id','label','target','also','futureStops','categories','excludedCategories','mode','brand','excludeBrand','serviceBrand','operator','via','avoid','internationalIC','regionalOnly','enabled','limit'];
+ const allowed=['id','label','target','also','futureStops','callingAt','categories','excludedCategories','mode','brand','excludeBrand','serviceBrand','operator','via','avoid','internationalIC','regionalOnly','enabled','limit'];
  result.directions=input.directions.map((v,i)=>{
   if(!v||typeof v!=='object'||Array.isArray(v))throw Error('Ongeldig filter');
   const d={};for(const key of allowed)if(v[key]!==undefined)d[key]=v[key];
   d.id=cleanText(d.id,80)||'richting-'+i;d.label=cleanText(d.label,120);if(!d.label)throw Error('Geef elk filter een naam.');
-  for(const key of ['also','futureStops','categories','excludedCategories'])if(d[key]!==undefined){if(!Array.isArray(d[key])||d[key].length>40)throw Error('Ongeldige filterlijst');d[key]=d[key].map(s=>cleanText(s,120)).filter(Boolean);}
+  for(const key of ['also','futureStops','callingAt','categories','excludedCategories'])if(d[key]!==undefined){if(!Array.isArray(d[key])||d[key].length>40)throw Error('Ongeldige filterlijst');d[key]=d[key].map(s=>cleanText(s,120)).filter(Boolean);}
   for(const key of ['target','brand','excludeBrand','serviceBrand','operator','via','avoid'])if(d[key]!=null)d[key]=cleanText(d[key],120);
   d.mode=d.mode==='water'?'water':'rail';d.enabled=d.enabled!==false;d.limit=Math.min(30,Math.max(1,Number(d.limit)||8));return d;
  });
@@ -79,6 +79,7 @@ function matches(page,row,d){
  if(catalog[page].engine==='darwin'){
   const key=value=>String(value||'').trim().toLowerCase();
   return (!d.futureStops?.length||d.futureStops.some(stop=>row.destinationNames?.some(name=>key(name)===key(stop))))&&
+   (!d.callingAt?.length||row.callingPoints?.some(p=>!p.changeRequired&&d.callingAt.some(stop=>key(stop)===key(p.name)||key(stop)===key(p.code))))&&
    (!d.operator||key(d.operator)===key(row.operator))&&
    (!d.via||row.viaLabels?.some(label=>key(label).replace(/^via\s+/,'')===key(d.via).replace(/^via\s+/,'')));
  }
@@ -92,7 +93,10 @@ export function applyBoardSettings(page,payload,override){
  const settings=override||saved.get(page)?.settings;if(!settings)return payload;
  const rows=payload.departures?.all||[];
  return {...payload,title:settings.title,boardSettings:{footer:settings.footer,appearance:settings.appearance,enabled:settings.enabled},
-  quick:settings.enabled?(settings.directions.length||payload.country!=='DK'?settings.directions.filter(d=>d.enabled).map(d=>{const trains=rows.filter(r=>matches(page,r,d)).slice(0,d.limit);return {id:d.id,label:d.label,count:trains.length,trains};}):payload.quick):[],
+  quick:settings.enabled?(settings.directions.length||payload.country!=='DK'?settings.directions.filter(d=>d.enabled).map(d=>{let trains=rows.filter(r=>matches(page,r,d)).slice(0,d.limit);
+    if(catalog[page].engine==='darwin'&&d.callingAt?.length){const key=s=>String(s||'').trim().toLowerCase();trains=trains.map(row=>{const points=(row.callingPoints||[]).filter(p=>!p.changeRequired&&d.callingAt.some(s=>key(s)===key(p.name)||key(s)===key(p.code))),point=points.find(p=>!p.cancelled)||points[0];return point?.cancelled&&!row.cancelled?{...row,partialCancellation:true,status:'Stop '+point.name+' vervalt',hasRealtime:true}:row;});}
+    const notice=catalog[page].engine==='darwin'&&d.callingAt?.length&&rows.some(r=>!r.callingPointsAvailable)?'Niet alle tussenstops zijn beschikbaar.':'';
+    return {id:d.id,label:d.label,count:trains.length,trains,...(notice?{notice}: {})};}):payload.quick):[],
   departures:settings.enabled?payload.departures:{all:[],fernverkehr:[],regional:[]},notice:settings.enabled?payload.notice:'Dit vertrekbord is tijdelijk uitgeschakeld.'};
 }
 const password=()=>String(process.env.BOARD_ADMIN_PASSWORD||'');
