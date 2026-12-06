@@ -1122,7 +1122,7 @@ const handleTravellers=createTravellersHandler(createTravellersService({measurem
 
 const swissTimetableSource=createSwissTimetableSource();
 const swissTimetable=createSwissTimetable(swissTimetableSource);
-const europeTimetable=createEuropeTimetable({swiss:swissTimetableSource});
+const europeTimetable=createEuropeTimetable();
 const sjTimetable=createSjTimetable(requestSwedishData);
 const westHighlandTimetable=createWestHighlandTimetable();
 const ukRouteTimetable=createUkRouteTimetable();

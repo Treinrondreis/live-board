@@ -42,7 +42,7 @@ export function createEuropeTimetableSource({directory=process.env.EUROPE_TIMETA
  return {async query({route,date=europeanDay(now()),direction='out'}={}){
   const def=europeRoutes[route];if(!Object.hasOwn(europeRoutes,route)||!validUkDate(date)||!['out','back'].includes(direction))return {status:400,payload:{error:'Kies een geldige route, datum en richting.'}};
   if(date<europeanDay(now()-7*day)||date>europeanDay(now()+730*day))return {status:422,payload:{error:'Kies een datum binnen de beschikbare dienstregelingsperiode.'}};
-  if(def.source==='ojp')return {status:400,payload:{error:'Kies de Zwitserse bron.'}};
+  if(def.source==='oebb')return {status:400,payload:{error:'Kies de Zwitserse bron.'}};
   const key=def.source;let meta;
   try{meta=JSON.parse(await readFile(join(directory,key+'.json'),'utf8'));}catch{}
   const age=now()-Date.parse(meta?.downloadedAt),valid=meta?.schema===EUROPE_SCHEMA&&Number.isFinite(age)&&age>=-300000&&age<=7*day&&/^[a-z0-9-]+\.sqlite$/.test(meta.name);

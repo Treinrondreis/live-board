@@ -32,15 +32,19 @@ Reads are serialized in 64 MB workers with a 15-second timeout; eight pending re
 valid dates from seven days ago to two years ahead. Upstream data and labels are
 escaped before rendering. No arbitrary feed URL is accepted from a visitor.
 
-Basel–Milano uses the existing authenticated OJP/SBB connection: a fixed Basel
-departure or arrival board, with full onward or previous calls, filtered for direct
-EC trains. It shares the existing persistent six-hour/eight-date cache per board,
-serialized requests and 1,000/day ceiling with the Swiss bus/boat embeds. It does
-not import the large Swiss national GTFS: that source often ends at the border.
-Missing complete Italian calls produces an explicit unavailable message, never
-fabricated Italian times or a claim that no train exists. No credentials enter
-the public response, logs, test fixtures or Git. No Sanity writes or configuration
-changes are involved.
+Basel–Milano uses the already available ÖBB/Scotty HAFAS provider with verified
+Basel (8500010) and Milano Centrale (8300046) HAFAS station codes. Swiss DiDok
+Italian codes must not be used in that provider. Only one-leg EC journeys with
+complete planned endpoint calls qualify. The query pages forward until it passes
+local midnight of the following day or the provider explicitly ends pagination;
+a four-page limit without that evidence is an error, never a partial timetable.
+A persistent six-hour cache holds 16 date/direction selections. Requests are
+serialized, eight can be pending, failures back off for 15 minutes, and a persisted
+128-request daily ceiling protects the provider. No OJP quota is consumed.
+Swiss national GTFS and OJP were verified to end many trains at the border, so
+they are not used to invent Italian times. Only planned times are used, even
+when the response contains realtime predictions. No credentials enter public
+responses, logs, test fixtures or Git. No Sanity writes or configuration changes.
 
 Tests: `node europe-timetable.test.mjs`, `node test-europe-timetable-browser.mjs`.
 All fixtures are fictional; live source probes are kept outside the repository.
