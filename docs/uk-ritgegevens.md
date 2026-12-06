@@ -34,3 +34,10 @@ Alle 16 expliciet gevraagde Britse stations zijn beschikbaar in het vertrekborde
 De heenritten zijn in GTFS verdeeld in rijtuigdelen. Schema 2 indexeert daarom uitsluitend expliciete transfers.txt-koppelingen van type 4 (in-seat): beide ritkalenders actief, exacte koppelhaltes en juiste volgorde, maximaal één gekoppeld vervolgdeel en twee uur koppeltijd. Er worden geen aansluitingen afgeleid uit alleen passende tijden. Beide oorspronkelijke rit-ID’s en dienstdagen blijven aanwezig in de API. Een schemawijziging bouwt de index opnieuw op, ook bij ongewijzigde bronversie.
 
 Alleen-lezen bronproef: 7 december 2026 geeft drie ritten per richting, inclusief Glasgow 08:22–Mallaig 13:40. Heen/terug staan nooit door elkaar in één tabel. Tests gebruiken uitsluitend fictieve ritten en controleren expliciete koppeling versus gewone overstap, rijddagen, richtingkeuze, datumkeuze en de mobiele weergave.
+
+
+### Compacte Glasgow–Mallaig-tabel
+
+Standaard acht hoofdhaltes: Glasgow Queen Street, Crianlarich, Rannoch, Corrour, Fort William, Glenfinnan, Arisaig en Mallaig. Alleen Crianlarich en Fort William krijgen aankomst én vertrek; elders vertrek, bij het einde aankomst. De knop Alle haltes tonen schakelt lokaal tussen de tien compacte regels en het complete overzicht en blijft behouden bij een andere datum of richting.
+
+Per richting wordt de bestaande bronselectie aangevuld met Fort William–Mallaig of Mallaig–Fort William. Overlappende trip-ID’s én dienstdagen voorkomen dubbele kolommen voor het lokale deel van een doorgaande trein. Lokale treinen krijgen een label; buiten hun eigen traject staan streepjes, en op hun eigen beginpunt is er geen aankomst, op hun eindpunt geen vertrek. Twee verschillende bronversies worden niet gemengd. Kolommen staan op tijdsvolgorde aan de Mallaig-zijde.
