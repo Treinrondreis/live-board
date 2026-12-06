@@ -116,18 +116,27 @@ export function createDarwinBoards({
 } = {}) {
   const cache = new Map();
   async function refresh(station, entry) {
+    let succeeded = false, transient = true;
     try {
       const key = apiKey()?.trim();
-      if (!key) return reportFailure(station.crs, 'missing-key');
+      if (!key) { transient = false; return reportFailure(station.crs, 'missing-key'); }
       const now = clock();
       const options={headers:{'x-apikey':key,Accept:'application/json'},redirect:'error'};
       let data;
       // One detailed board request supplies all upcoming calls. Fall back only
       // when that operation is unavailable; never make a request per train.
       for(const operation of ['GetDepBoardWithDetails','GetDepartureBoard']){
-        const response=await fetchBoard(endpoint+operation+'/'+station.crs+'?numRows=30',{...options,signal:AbortSignal.timeout(8000)});
+        let response;
+        try {
+          response=await fetchBoard(endpoint+operation+'/'+station.crs+'?numRows=30',{...options,signal:AbortSignal.timeout(8000)});
+        } catch(error) {
+          // A slow details operation must not prevent the basic board loading.
+          if(operation==='GetDepBoardWithDetails')continue;
+          throw error;
+        }
         if(!response.ok){
           if(operation==='GetDepBoardWithDetails'&&[400,403,404,405,500,502,503,504].includes(response.status))continue;
+          transient = response.status >= 500;
           return reportFailure(station.crs,'HTTP '+response.status);
         }
         data=await response.json();
@@ -149,12 +158,17 @@ export function createDarwinBoards({
       entry.rows = services.map(service => {const row=normalizeDeparture(service,now),detail=details.get(String(service.serviceID));if(row&&detail&&detail.std===service.std&&!row.callingPointsAvailable)Object.assign(row,callingPoints(detail,row.plannedTimestamp));return row;}).filter(Boolean)
         .sort((a, b) => a.plannedTimestamp - b.plannedTimestamp);
       entry.updated = now;
+      succeeded = true;
     } catch (error) {
       const reason = error?.name === 'TimeoutError' ? 'timeout' : error?.name === 'SyntaxError' ? 'invalid-json' : 'request-failed';
       reportFailure(station.crs, reason);
       // A failed refresh leaves the last successful result in place.
     } finally {
-      entry.retryAt = clock() + 60000;
+      entry.failures = succeeded ? 0 : (entry.failures || 0) + 1;
+      // Retry transient failures sooner, backing off to the normal minute.
+      // Authentication/quota errors keep the minute cooldown. Single flight
+      // still shares one refresh across every viewer of this station.
+      entry.retryAt = clock() + (succeeded || !transient ? 60000 : Math.min(60000,15000 * 2 ** Math.min(entry.failures-1,2)));
       entry.pending = null;
     }
   }

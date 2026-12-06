@@ -46,3 +46,9 @@ Per richting wordt de bestaande bronselectie aangevuld met Fort William–Mallai
 ### Sleeperkolom
 
 De selectie bevat ook gepubliceerde ritten Glasgow Queen Street–Fort William en de terugrichting, zonder de reeds getoonde doorgaande treinen te verdubbelen. De operatornaam identificeert Caledonian Sleeper; de kolom vermeldt Tot/Vanaf Fort William. Voor een trein die daar eindigt staan geen vertrektijd of Mallaig-tijden. Bronproef 7 december 2026: Caledonian Sleeper 05:48–10:00, naast drie doorgaande Glasgow-treinen en de lokale Fort William–Mallaig-trein (vijf kolommen totaal, in begrensde tabelblokken). Alleen ritten die op de gekozen datum in de bron staan worden getoond.
+
+### Herstel bij tijdelijk onbeschikbare vertrekgegevens
+
+Darwin gebruikt per station één gedeelde aanvraag. Een timeout van het bord met tussenstops valt terug op het gewone bord. Na tijdelijke fouten volgen nieuwe pogingen na 15, 30 en maximaal 60 seconden; na succes blijft de normale 60-seconden-cache gelden. Authenticatie- en quota-antwoorden houden de minuut wachttijd. Recent geladen resultaten blijven bij een fout beschikbaar tot de bestaande grens van vijf minuten, met de oorspronkelijke meettijd; daarna worden ze weggelaten.
+
+De embed controleert elke 20 seconden en tijdens opstarten sneller, begrenst een eigen aanvraag op 20 seconden en controleert opnieuw wanneer een mobiele browser weer zichtbaar of online wordt. Een onbeschikbare bron krijgt een oranje indicator en een expliciete melding, niet een tekst die een leeg maar geldig vertrekbord suggereert. De gegevensbron kan nog steeds tijdelijk falen; deze maatregelen voorkomen geen storing bij de leverancier.
