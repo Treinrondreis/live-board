@@ -35,12 +35,24 @@ function statusText(t){
   if(Number(t.delay||0)<0)return `${Number(t.delay)} min`;
   return "Op tijd";
 }
+const openCallingPoints=new Set();
+function destinationLabel(t){
+  let label=esc(t.to||'—')+(t.viaLabels?.length?'<span class="via-label">'+esc(t.viaLabels.join(' · '))+'</span>':'');
+  if(t.source!=='DARWIN'||!t.callingPoints?.length)return label;
+  const points=t.callingPoints;
+  label+='<details class="calling-points" data-service="'+esc(t.id)+'" '+(openCallingPoints.has(String(t.id))?'open':'')+'><summary>Volgende haltes ('+points.length+')</summary><ol>';
+  for(const p of points){const status=p.cancelled?'Halte vervalt':p.realtimeKind==='actual'?'Gemeld '+(p.time||'—'):p.realtimeKind==='expected'?'Verwacht '+(p.time||'—'):'Geen actuele meting';
+    label+='<li'+(p.cancelled?' class="stop-cancelled"':'')+'><span class="calling-name">'+esc(p.name)+(p.changeRequired?' · overstap nodig':'')+'</span><span class="calling-time">'+esc(p.plannedTime||'—')+'</span><span class="calling-status">'+esc(status)+'</span></li>';
+  }
+  return label+'</ol><small>Tijden zijn haltemeldingen; aankomst en vertrek zijn hierin niet apart vermeld.</small></details>';
+}
+function bindCallingPoints(container){for(const details of container.querySelectorAll('.calling-points'))details.addEventListener('toggle',()=>{if(details.open)openCallingPoints.add(details.dataset.service);else openCallingPoints.delete(details.dataset.service);});}
 function compactRow(t){
   return `<div class="direction-main">
     <div class="where-line"></div>
     <div class="time">${esc(t.plannedTime||t.time||"--:--")}</div>
     <div class="train">${trainLabel(t)}</div>
-    <div class="destination">${esc(t.to||"—")}${t.viaLabels?.length?`<span class="via-label">${esc(t.viaLabels.join(" · "))}</span>`:""}</div>
+    <div class="destination">${destinationLabel(t)}</div>
     <div class="track">${t.transportMode==='water'?'steiger':'spoor'} <strong>${esc(t.track||"—")}</strong></div>
     <div class="status ${statusClass(t)}">${esc(statusText(t))}</div>
   </div>`;
@@ -54,7 +66,7 @@ function renderQuick(){
     if(!group.trains?.length){
       section.innerHTML=`<div class="direction-main">
         <div class="where-line"><span class="where">${esc(group.label)}</span></div>
-        <div class="empty" style="grid-column:2/-1">Geen vertrek gevonden</div>
+        <div class="empty" style="grid-column:2/-1">${esc(group.notice||"Geen vertrek gevonden")}</div>
       </div>`;
       quickEl.appendChild(section);continue;
     }
@@ -68,7 +80,7 @@ function renderQuick(){
       </div>
       <div class="time">${esc(first.plannedTime||first.time||"--:--")}</div>
       <div class="train">${trainLabel(first)}</div>
-      <div class="destination">${esc(first.to||"—")}</div>
+      <div class="destination">${destinationLabel(first)}</div>
       <div class="track">${first.transportMode==='water'?'steiger':'spoor'} <strong>${esc(first.track||"—")}</strong></div>
       <div class="status ${statusClass(first)}">${esc(statusText(first))}</div>
     </div>
@@ -85,6 +97,7 @@ function renderQuick(){
     });
     quickEl.appendChild(section);
   }
+  bindCallingPoints(quickEl);
 }
 function renderDepartureFilters(p){
   const tabs=fullEl.querySelector('.tabs');
@@ -118,10 +131,11 @@ function renderFull(){
   fullRowsEl.innerHTML=rows.length?rows.map(t=>`<div class="full-row">
     <div class="time">${esc(t.plannedTime||t.time||"--:--")}</div>
     <div class="train">${trainLabel(t)}</div>
-    <div class="destination">${esc(t.to||"—")}${t.viaLabels?.length?`<span class="via-label">${esc(t.viaLabels.join(" · "))}</span>`:""}</div>
+    <div class="destination">${destinationLabel(t)}</div>
     <div class="track"><span class="mobile-track-label">${t.transportMode==='water'?'steiger':'spoor'} </span><strong>${esc(t.track||"—")}</strong></div>
     <div class="status ${statusClass(t)}">${esc(statusText(t))}</div>
-  </div>`).join(""):'<div class="empty">'+(data?.layout==='all-departures'&&data.status==='starting'?'Vertrekken laden…':'Geen actuele vertrekken gevonden.')+'</div>';
+  </div>`).join(""):'<div class="empty">'+(data?.layout==='all-departures'&&data.status==='starting'?'Vertrekken laden…':esc(group?.notice||'Geen actuele vertrekken gevonden.'))+'</div>';
+  bindCallingPoints(fullRowsEl);
 }
 toggleFull.addEventListener("click",()=>{
   fullEl.hidden=!fullEl.hidden;

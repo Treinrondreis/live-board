@@ -13,7 +13,7 @@ test('shares a departure request and preserves the distinction between live and 
     apiKey: () => 'fixture-key',
     fetchBoard: async (url, options) => {
       requests++;
-      assert.match(url, /GetDepartureBoard\/YRK\?numRows=30$/);
+      assert.match(url, /GetDepBoardWithDetails\/YRK\?numRows=30$/);
       assert.equal(options.headers['x-apikey'], 'fixture-key');
       assert.equal(options.redirect, 'error');
       return {ok: true, json: async () => ({crs: 'YRK', trainServices: [
@@ -48,7 +48,7 @@ test('does not continuously retry an unavailable feed', async () => {
   assert.equal((await board('inverness')).status, 'starting');
   await settled();
   assert.equal((await board('inverness')).status, 'unavailable');
-  assert.equal(requests, 1);
+  assert.equal(requests, 2);
 });
 
 test('Darwin filters use the published destination, operator and via label', async () => {
@@ -68,4 +68,38 @@ test('Darwin filters use the published destination, operator and via label', asy
     validateBoardSettings('york', settings));
   assert.deepEqual(payload.quick.map(group=>group.trains.length), [1,2]);
   assert.equal(payload.departures.all.length, 3);
+});
+
+
+test('detailed board keeps generic call times, forecasts, actuals and canceled stops distinct',async()=>{
+ const board=createDarwinBoards({clock:()=>Date.parse('2026-07-01T22:55:00Z'),apiKey:()=>'fictional-key',nextApiKey:()=>'',fetchBoard:async()=>({ok:true,json:async()=>({crs:'YRK',trainServices:[{serviceID:'fictional-service',std:'23:57',etd:'On time',destination:[{locationName:'Destination Test'}],subsequentCallingPoints:[{callingPoint:[
+  {locationName:'Stop Test',crs:'AAA',st:'00:10',et:'00:15'},
+  {locationName:'Actual Test',crs:'BBB',st:'00:20',at:'00:22',et:'00:24'},
+  {locationName:'Canceled Test',crs:'CCC',st:'00:30',isCancelled:true},
+  {locationName:'Unmeasured Test',crs:'DDD',st:'00:40'}
+ ]},{serviceChangeRequired:true,callingPoint:[{locationName:'Change Test',crs:'EEE',st:'01:00'}]}]}]})})});
+ const p=await board('york',{waitForData:true}),points=p.departures.all[0].callingPoints;
+ assert.deepEqual(points.map(p=>[p.plannedTime,p.time,p.delay,p.realtimeKind]),[['00:10','00:15',5,'expected'],['00:20','00:22',2,'actual'],['00:30',null,null,'unknown'],['00:40',null,null,'unknown'],['01:00',null,null,'unknown']]);
+ assert.equal(points[2].cancelled,true);assert.equal(points[4].changeRequired,true);assert.equal(p.departures.all[0].callingPointsAvailable,true);assert.equal(JSON.stringify(p).includes('fictional-key'),false);
+});
+
+test('optional next-with-details enriches only matching services without replacing the complete board',async()=>{
+ const calls=[];const board=createDarwinBoards({clock:()=>Date.parse('2026-07-01T10:00:00Z'),apiKey:()=>'fictional-board-key',nextApiKey:()=>'fictional-next-key',fetchBoard:async(url,options)=>{
+ calls.push(url);if(url.includes('GetDepBoardWithDetails'))return {ok:false,status:500};
+ if(url.includes('GetDepartureBoard'))return {ok:true,json:async()=>({crs:'YRK',trainServices:[{serviceID:'one',std:'11:05',destination:[{locationName:'Destination Test',crs:'ZZZ'}]},{serviceID:'two',std:'11:15',destination:[{locationName:'Destination Test',crs:'ZZZ'}]}]})};
+ assert.equal(options.headers['x-apikey'],'fictional-next-key');assert.match(url,/GetNextDeparturesWithDetails\/YRK\/ZZZ$/);
+ return {ok:true,json:async()=>({crs:'YRK',departures:[{service:{serviceID:'one',std:'11:05',subsequentCallingPoints:[{callingPoint:[{locationName:'Stop Test',crs:'AAA',st:'11:20',et:'On time'}]}]}},{service:{serviceID:'two',std:'12:15',subsequentCallingPoints:[]}}]})};
+ }});const p=await board('york',{waitForData:true});assert.equal(calls.length,3);assert.equal(p.departures.all.length,2);assert.equal(p.departures.all[0].callingPoints.length,1);assert.equal(p.departures.all[1].callingPointsAvailable,false);assert.match(p.notice,/Niet alle tussenstops/);await board('york');assert.equal(calls.length,3);
+});
+
+test('calling-at filter matches real calls, retains canceled calls and excludes required transfers',async()=>{
+ await initBoardCache({backend:'sqlite',sqlite:new DatabaseSync(':memory:')});await initBoardAdmin({config:{},swissStations:{},norwegianStations:{},belgianStations:{},darwinStations});
+ const rows=[{source:'DARWIN',id:'one',to:'Destination Test',callingPointsAvailable:true,callingPoints:[{name:'Stop Test',code:'AAA',cancelled:true,changeRequired:false}]},{source:'DARWIN',id:'two',callingPointsAvailable:true,callingPoints:[{name:'Stop Test',code:'AAA',cancelled:false,changeRequired:true}]},{source:'DARWIN',id:'three',callingPointsAvailable:false}];
+ const settings=defaultBoardSettings('york');settings.directions=[{id:'via',label:'Stop Test',callingAt:['aaa']}];const p=applyBoardSettings('york',{layout:'all-departures',departures:{all:rows}},validateBoardSettings('york',settings));
+ assert.equal(p.quick[0].trains.length,1);assert.equal(p.quick[0].trains[0].partialCancellation,true);assert.equal(p.quick[0].trains[0].cancelled,undefined);assert.equal(rows[0].partialCancellation,undefined);assert.match(p.quick[0].notice,/Niet alle tussenstops/);assert.equal(p.departures.all.length,3);
+});
+
+
+test('valid empty boards differ from an explicit source-unavailable response',async()=>{
+ for(const [available,status] of [[true,'ready'],[false,'unavailable']]){const board=createDarwinBoards({apiKey:()=>'fictional-key',nextApiKey:()=>'',reportFailure:()=>{},fetchBoard:async()=>({ok:true,json:async()=>({crs:'YRK',trainServices:[],areServicesAvailable:available})})});const p=await board('york',{waitForData:true});assert.equal(p.status,status);assert.equal(p.departures.all.length,0);}
 });
