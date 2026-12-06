@@ -1,0 +1,4 @@
+.west-table{min-width:0;width:min(100%,calc(160px + var(--trains)*100px));table-layout:fixed}
+.west-table caption{white-space:normal}
+.west-table tbody th{width:160px}
+.west-table th small{overflow-wrap:anywhere}
