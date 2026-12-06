@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {westHighlandTable,createWestHighlandTimetable} from './uk-west-highland.mjs';
+import {westHighlandTable,createWestHighlandTimetable,mergeWestHighlandTrips} from './uk-west-highland.mjs';
 import {darwinStations} from './darwin-board.mjs';
 const time=t=>({date:'2031-06-11',time:t});
 const stops=[{code:'GLQ',name:'Glasgow Test',arrival:time('10:00'),departure:time('10:00')},{code:'CNR',name:'Junction Test',arrival:time('11:00'),departure:time('11:10')},{code:'MLG',name:'Mallaig Test',arrival:time('12:00'),departure:time('12:00')}];
@@ -10,7 +10,15 @@ test('all sixteen requested UK stations are catalogued with explicit CRS',()=>{
 test('each direction has one ordered table with departure at origin and arrival at terminus',()=>{
  for(const direction of ['out','back']){const reversed=direction==='back'?[...stops].reverse():stops;
  const p=westHighlandTable({notice:'Planned',trips:[{departure:time('10:00'),stops:reversed,throughPortion:true}]},direction);
- assert.equal(p.rows[0].code,direction==='back'?'MLG':'GLQ');assert.equal(p.rows[0].event,'departure');assert.equal(p.rows.at(-1).event,'arrival');assert.equal(p.rows.length,4);assert.match(p.notice,/expliciete bron/);}
+ assert.equal(p.rows[0].code,direction==='back'?'MLG':'GLQ');assert.equal(p.rows[0].event,'departure');assert.equal(p.rows.at(-1).event,'arrival');assert.equal(p.rows.length,10);assert.ok(p.allRows.length>p.rows.length);assert.match(p.notice,/Crianlarich/);}
+});
+test('local portions are deduplicated against through IDs and retain blanks outside their own route',()=>{
+ const through={tripId:'base+portion',tripIds:['base','portion'],serviceDate:'2031-06-11',serviceDates:['2031-06-11','2031-06-11'],stops:[...stops.slice(0,2),{code:'FTW',name:'Fort William Test',arrival:time('11:30'),departure:time('11:35')},stops.at(-1)]};
+ const same={...through,tripId:'portion',tripIds:['portion']};const local={tripId:'local',serviceDate:'2031-06-11',stops:[{code:'FTW',name:'Fort William Test',arrival:time('08:15'),departure:time('08:15')},{code:'MLG',name:'Mallaig Test',arrival:time('09:30'),departure:time('09:30')}]};
+ const merged=mergeWestHighlandTrips([through],[same,local]);assert.equal(merged.length,2);
+ const p=westHighlandTable({trips:merged},'out');assert.equal(p.trips[0].local,true);assert.equal(p.rows.find(r=>r.code==='GLQ').times[0],null);assert.equal(p.rows.find(r=>r.code==='FTW'&&r.event==='arrival').times[0],null);assert.equal(p.rows.find(r=>r.code==='FTW'&&r.event==='departure').times[0].time,'08:15');
+ const backLocal={...local,stops:[{...local.stops[1],departure:time('16:00')},{...local.stops[0],arrival:time('17:00')}]};
+ const back=westHighlandTable({trips:[backLocal]},'back');assert.equal(back.rows.at(-1).times[0],null);assert.equal(back.rows.find(r=>r.code==='FTW'&&r.event==='departure').times[0],null);
 });
 test('route bounds, direction and incomplete source responses remain explicit',async()=>{
  const selections=[];const get=createWestHighlandTimetable({query:async q=>{selections.push(q);return {status:200,payload:{trips:[],hasMore:false,notice:''}};}});
