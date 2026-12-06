@@ -1,3 +1,4 @@
+import {ukTimetableSource} from './uk-timetable-source.mjs';
 import {createSwissTimetableSource} from './swiss-timetable-source.mjs';
 import {createSwissTimetable} from './swiss-timetable.mjs';
 import {trackModule,memorySnapshot,startMemoryLog} from './memory-stats.mjs';
@@ -1120,6 +1121,11 @@ const server=http.createServer(async(req,res)=>{
   enableCompression(req,res);
   try{
     const url=new URL(req.url,`http://${req.headers.host}`);
+    if(req.method==='GET'&&url.pathname==='/api/uk-timetable'){
+      const result=await ukTimetableSource.query({station:url.searchParams.get('station')||'PAD',to:url.searchParams.get('to')||undefined,date:url.searchParams.get('date')||new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/London',dateStyle:'short'}).format(new Date()),offset:Number(url.searchParams.get('offset')||0),limit:Number(url.searchParams.get('limit')||100)});
+      res.setHeader('Cache-Control','no-store');return sendJson(res,result.status,result.payload);
+    }
+    if(req.method==='GET'&&['/embed/uk-timetable','/embed/uk-timetable/'].includes(url.pathname))return sendFile(res,path.join(publicDir,'uk-timetable.html'));
     if(req.method==='GET'&&url.pathname==='/api/swiss-timetable'){
       const result=await swissTimetable({route:url.searchParams.get('route'),date:url.searchParams.get('date')||undefined,direction:url.searchParams.get('direction')||undefined,margin:url.searchParams.get('margin')||5});
       res.setHeader('Cache-Control','no-store');return sendJson(res,result.status,result.payload);
@@ -1326,6 +1332,7 @@ await Promise.all([restoreSwiss(),restoreEntur(),restoreBelgium(),restoreDutchPl
 for(const row of await loadBoardCache('NDOV:rows')||[])if(row.plannedTimestamp>Date.now()-86400000)ndovRows.set(row.id,row);
 server.listen(PORT,async()=>{
   startMemoryLog();
+  ukTimetableSource.start();
   startReishuisCatalogSync();
   // Flora (mail, PDF's, Expedia, Sanity, treincontrole elke 30 s) uit te zetten met Railway-variabele FLORA=off.
   // Het reisschemaregister en de volglijst blijven dan gewoon werken.
