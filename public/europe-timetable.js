@@ -1,6 +1,6 @@
 (()=>{'use strict';
  const titles={'brussel-lyon':'Brussel – Lyon','brussel-montpellier':'Brussel – Montpellier en verder','basel-milaan':'Basel – Milaan','hamburg-kopenhagen':'Hamburg – Kopenhagen'};
- const sources={sncf:['SNCF','https://ressources.data.sncf.com/'],ojp:['OJP / SBB','https://opentransportdata.swiss/'],dk:['Rejseplanen','https://labs.rejseplan.dk/']};
+ const sources={sncf:['SNCF','https://ressources.data.sncf.com/'],oebb:['ÖBB / Scotty','https://fahrplan.oebb.at/'],dk:['Rejseplanen','https://labs.rejseplan.dk/']};
  const $=id=>document.getElementById(id),route=location.pathname.split('/').filter(Boolean).at(-1),q=new URLSearchParams(location.search),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const title=titles[route]||'Dienstregeling',back=title.split(' – ').reverse().join(' – ');$('title').textContent=title;document.title=title;
  $('direction').options[0].textContent=title;$('direction').options[1].textContent=back;

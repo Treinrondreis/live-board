@@ -36,15 +36,10 @@ test('different physical stations remain distinct; aliases only join the same st
  assert.equal(europeStopKey('Lyon Part Dieu'),europeStopKey('Lyon Part-Dieu'));
 });
 const now=()=>Date.parse('2027-01-05T12:00:00Z');
-test('Swiss full calls include Italy, branch dashes, arrival versus departure and endpoints',async()=>{
- const ts=(time)=>Date.parse('2027-01-05T'+time+':00+01:00'),calls=[['Basel SBB','08:00','08:00'],['Bern','09:00','09:05'],['Brig','10:00','10:05'],['Domodossola (I)','10:30','10:35'],['Milano Centrale','12:00','12:00']].map(([name,a,d])=>({name,arrival:ts(a),departure:ts(d)}));let source;
- const query=createEuropeTimetable({now,swiss:async s=>{source=s;return {at:now(),trips:[{id:'fictional-ec',number:'987',category:'EC',stops:s==='baselArrivals'?[...calls].reverse():calls}]};}});
- const result=await query({route:'basel-milaan',date:'2027-01-05'});assert.equal(source,'baselDepartures');assert.equal(result.payload.trips.length,1);assert.equal(result.payload.rows[0].event,'departure');assert.equal(result.payload.rows.at(-1).event,'arrival');assert.equal(result.payload.rows.find(r=>r.code==='domodossola'&&r.event==='arrival').times[0].time,'10:30');
- await query({route:'basel-milaan',date:'2027-01-05',direction:'back'});assert.equal(source,'baselArrivals');
-});
-test('Swiss border-only coverage and upstream failures never masquerade as an empty timetable',async()=>{
- const query=createEuropeTimetable({now,swiss:async()=>({at:now(),trips:[{id:'fixture',category:'EC',number:'987',stops:[{name:'Basel SBB'},{name:'Domodossola (I)'}]}]})});
- const r=await query({route:'basel-milaan',date:'2027-01-05'});assert.equal(r.status,503);assert.match(r.payload.error,/geen volledige ritten/);
+test('Milano wrapper passes date and direction to the complete-trip source',async()=>{
+ let selection;const query=createEuropeTimetable({now,milano:async(direction,date)=>{selection={direction,date};return {at:now(),trips:[]};}});
+ const r=await query({route:'basel-milaan',date:'2027-01-05',direction:'back'});assert.equal(r.status,200);assert.deepEqual(selection,{direction:'back',date:'2027-01-05'});assert.equal(r.payload.meta.source,'oebb');
+ const fail=createEuropeTimetable({now,milano:async()=>{throw Error('offline');}});assert.equal((await fail({route:'basel-milaan',date:'2027-01-05'})).status,503);
  assert.equal((await query({route:'constructor',date:'2027-01-05'})).status,400);assert.equal((await query({route:'basel-milaan',date:'2027-02-30'})).status,400);
 });
 test('cold starts coalesce imports, failed refresh backs off, valid persisted snapshots are reused',async()=>{

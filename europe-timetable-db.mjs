@@ -7,12 +7,12 @@ export const EUROPE_SCHEMA=1;
 export const europeRoutes=Object.freeze({
  'brussel-lyon':{source:'sncf',title:'Brussel – Lyon',from:'brussels',to:['lyon','lyon-perrache'],points:['brussels','lille-europe','lille-flandres','cdg','marne','lyon','lyon-perrache']},
  'brussel-montpellier':{source:'sncf',title:'Brussel – Montpellier en verder',from:'brussels',to:['montpellier','montpellier-sud'],onward:true,points:['brussels','lille-europe','lille-flandres','cdg','marne','lyon','valence','avignon','nimes','nimes-tgv','montpellier','montpellier-sud','beziers','narbonne','perpignan','barcelona']},
- 'basel-milaan':{source:'ojp',title:'Basel – Milaan',from:'basel',to:['milano'],points:['basel','zurich','bern','brig','domodossola','lugano','como','milano']},
+ 'basel-milaan':{source:'oebb',title:'Basel – Milaan',from:'basel',to:['milano'],points:['basel','zurich','bern','brig','domodossola','lugano','como','milano']},
  'hamburg-kopenhagen':{source:'dk',title:'Hamburg – Kopenhagen',from:'hamburg',to:['copenhagen'],points:['hamburg','schleswig','padborg','kolding','odense','ringsted','copenhagen']},
 });
 const labels={brussels:'Brussel-Zuid', 'lille-europe':'Lille Europe','lille-flandres':'Lille Flandres',cdg:'Paris CDG',marne:'Marne-la-Vallée',lyon:'Lyon Part-Dieu','lyon-perrache':'Lyon Perrache',valence:'Valence TGV',avignon:'Avignon TGV',nimes:'Nîmes Centre','nimes-tgv':'Nîmes Pont du Gard',montpellier:'Montpellier Saint-Roch','montpellier-sud':'Montpellier Sud de France',beziers:'Béziers',narbonne:'Narbonne',perpignan:'Perpignan',barcelona:'Barcelona Sants',basel:'Basel SBB',zurich:'Zürich HB',bern:'Bern',brig:'Brig',domodossola:'Domodossola',lugano:'Lugano',como:'Como S. Giovanni',milano:'Milano Centrale',hamburg:'Hamburg Hbf',schleswig:'Schleswig',padborg:'Padborg',kolding:'Kolding',odense:'Odense',ringsted:'Ringsted',copenhagen:'København H'};
 const norm=s=>String(s||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]/g,'');
-const aliases={brussels:['Bruxelles Midi','Bruxelles-Midi','Brussel-Zuid'],cdg:['Aéroport Charles de Gaulle 2 TGV'],lyon:['Lyon Part Dieu'],valence:['Valence TGV Rhône-Alpes Sud'],nimes:['Nîmes','Nîmes Centre'],domodossola:['Domodossola (I)'],kolding:['Kolding St.'],odense:['Odense St.'],ringsted:['Ringsted St.'],padborg:['Padborg St.']};
+const aliases={brussels:['Bruxelles Midi','Bruxelles-Midi','Brussel-Zuid'],cdg:['Aéroport Charles de Gaulle 2 TGV'],lyon:['Lyon Part Dieu'],valence:['Valence TGV Rhône-Alpes Sud'],nimes:['Nîmes','Nîmes Centre'],bern:['Bern (Haupt-) Bahnhof'],domodossola:['Domodossola (I)'],kolding:['Kolding St.'],odense:['Odense St.'],ringsted:['Ringsted St.'],padborg:['Padborg St.']};
 const keys=new Map(Object.entries(labels).flatMap(([key,name])=>[name,...(aliases[key]||[])].map(n=>[norm(n),key])));
 export const europeStopKey=name=>keys.get(norm(name))||'extra:'+name;
 const requiredStops={
@@ -106,7 +106,7 @@ export function buildEuropeTable(input,{route,date,direction='out'},meta){
   const extras=[...new Set(trips.flatMap(t=>[t.stops[0].code,t.stops.at(-1).code]).filter(c=>!codes.includes(c)))];
   codes=direction==='back'?[...extras,...codes]:[...codes,...extras];
   const rows=codes.flatMap(code=>{const selected=trips.map(t=>t.stops.find(s=>s.code===code)),name=selected.find(Boolean)?.name,required=requiredStops[route].includes(code);if(!name&&!required)return [];
-   return ['arrival','departure'].filter(event=>selected.some(s=>s?.[event])||!name&&required).map(event=>({code,name:name||labels[code],event,times:selected.map(s=>s?.[event]||null)}));
+   return ['arrival','departure'].filter(event=>selected.some(s=>s?.[event])||!name&&required).map(event=>({code,name:labels[code]||name,event,times:selected.map(s=>s?.[event]||null)}));
   });
   return {status:200,payload:{route,date,direction,title:def.title,trips,rows,meta,planned:true}};
 }
