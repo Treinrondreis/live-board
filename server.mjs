@@ -1,5 +1,7 @@
 import {createWestHighlandTimetable} from './uk-west-highland.mjs';
 import {ukTimetableSource} from './uk-timetable-source.mjs';
+import {scotlandTimetableSource} from './scotland-timetable-source.mjs';
+import {createUkRouteTimetable,ukRouteDefinitions} from './uk-route-timetable.mjs';
 import {createSwissTimetableSource} from './swiss-timetable-source.mjs';
 import {createSwissTimetable} from './swiss-timetable.mjs';
 import {trackModule,memorySnapshot,startMemoryLog} from './memory-stats.mjs';
@@ -1119,10 +1121,16 @@ const handleTravellers=createTravellersHandler(createTravellersService({measurem
 const swissTimetable=createSwissTimetable(createSwissTimetableSource());
 const sjTimetable=createSjTimetable(requestSwedishData);
 const westHighlandTimetable=createWestHighlandTimetable();
+const ukRouteTimetable=createUkRouteTimetable();
 const server=http.createServer(async(req,res)=>{
   enableCompression(req,res);
   try{
     const url=new URL(req.url,`http://${req.headers.host}`);
+    if(req.method==='GET'&&url.pathname==='/api/uk-route-timetable'){
+      const result=await ukRouteTimetable({route:url.searchParams.get('route'),date:url.searchParams.get('date')||undefined,direction:url.searchParams.get('direction')||undefined});
+      res.setHeader('Cache-Control','no-store');return sendJson(res,result.status,result.payload);
+    }
+    if(req.method==='GET'&&Object.keys(ukRouteDefinitions).some(route=>url.pathname==='/embed/'+route||url.pathname==='/embed/'+route+'/'))return sendFile(res,path.join(publicDir,'uk-route-timetable.html'));
     if(req.method==='GET'&&url.pathname==='/api/glasgow-mallaig-timetable'){
       const result=await westHighlandTimetable({date:url.searchParams.get('date')||undefined,direction:url.searchParams.get('direction')||undefined});
       res.setHeader('Cache-Control','no-store');return sendJson(res,result.status,result.payload);
@@ -1340,6 +1348,7 @@ for(const row of await loadBoardCache('NDOV:rows')||[])if(row.plannedTimestamp>D
 server.listen(PORT,async()=>{
   startMemoryLog();
   ukTimetableSource.start();
+  scotlandTimetableSource.start();
   startReishuisCatalogSync();
   // Flora (mail, PDF's, Expedia, Sanity, treincontrole elke 30 s) uit te zetten met Railway-variabele FLORA=off.
   // Het reisschemaregister en de volglijst blijven dan gewoon werken.
