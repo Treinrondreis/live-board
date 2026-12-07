@@ -255,11 +255,21 @@ export function parseRitJourneys(parsed,selected){
  return out;
 }
 
-let importing=false;
-export async function importJourneyPlanning(selected){
+let importing=false,importedPublication=null,importedDay=null;
+const IFF_URL='https://data.ndovloket.nl/ns/ns-latest.zip';
+// Het uitpakken en lezen van de NS-dienstregeling (honderden MB tekst) gebeurt in het
+// hoofdproces en laat telkens geheugen achter. NS publiceert hooguit eens per dag, dus
+// eerst met een HEAD-verzoek kijken of er een nieuwe versie is. Zelfde versie en zelfde
+// dag (de import is per dag) = overslaan.
+async function publishedAt(fetcher){
+ try{const r=await fetcher(IFF_URL,{method:'HEAD',signal:AbortSignal.timeout(30000)});return r.ok?stamp(r.headers.get('last-modified')):null;}catch{return null;}
+}
+export async function importJourneyPlanning(selected,{fetcher=fetch}={}){
  if(importing)return;importing=true;journeyImportState.lastAttempt=new Date().toISOString();journeyImportState.status='importing';
  try{
-  const response=await fetch('https://data.ndovloket.nl/ns/ns-latest.zip',{signal:AbortSignal.timeout(60000)});if(!response.ok)throw Error('IFF HTTP '+response.status);
+  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Amsterdam',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  if(importedPublication&&importedDay===day){const latest=await publishedAt(fetcher);if(latest&&latest===importedPublication){Object.assign(journeyImportState,{status:'ready',error:null,unchangedAt:new Date().toISOString()});return;}}
+  const response=await fetcher(IFF_URL,{signal:AbortSignal.timeout(60000)});if(!response.ok)throw Error('IFF HTTP '+response.status);
   const bytes=new Uint8Array(await response.arrayBuffer());if(bytes.length>30*1024*1024)throw Error('IFF archive too large');
   const {unzipSync}=await import('fflate');
   const required=['delivery.dat','footnote.dat','stations.dat','timetbls.dat'];
@@ -269,6 +279,7 @@ export async function importJourneyPlanning(selected){
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Amsterdam',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const journeys=parseIff(files,selected,today,publication);
   for(const journey of journeys)await recordJourneySnapshot(journey);
+  importedPublication=publication;importedDay=today;
   Object.assign(journeyImportState,{status:'ready',lastSuccess:new Date().toISOString(),error:null,journeys:journeys.length,publication:new Date(publication).toISOString()});
  }catch(e){journeyImportState.status='error';journeyImportState.error=String(e.message).slice(0,250);console.error('Journey planning:',e.message);}
  finally{importing=false;}
