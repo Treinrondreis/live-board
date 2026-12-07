@@ -13,6 +13,15 @@ departure/arrival only; actual intermediate calls have separate arrival and depa
 rows. A station not called at is a dash. Different physical stations are separate.
 Only direct trips are selected; timetable segments are never joined by proximity.
 
+Stops shorter than five minutes show one planned time: departure in the first
+half of the selected journey, arrival in the second half (arrival at an exact
+midpoint tie). Position is measured by planned travel time, including calendar
+dates for overnight trips. A dwell of five minutes or more keeps both events.
+Mixed choices across trains share a row with an a./v. marker per cell; a long
+stop in one train can keep two rows while a short-stop train has only one filled
+cell. Missing/contradictory clocks are preserved rather than guessed. This is a
+display projection: source stop times, connection logic and history stay intact.
+
 ## Sources and resource limits
 
 SNCF's public national GTFS supplies the Brussels routes. Rejseplanen's public

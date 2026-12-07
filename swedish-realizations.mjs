@@ -2,7 +2,9 @@
 export const SWEDISH_HISTORY_TRAINS = Object.freeze(['93', '94', '98', '99']);
 const DAY = 86400000;
 export const SWEDISH_HISTORY_DAYS = 90;
-export const swedishHistoryState = {status: 'starting', lastSuccessAt: null, count: 0, error: null};
+export const swedishHistoryState = {status: 'starting', lastSuccessAt: null, count: 0, error: null,
+  trains: SWEDISH_HISTORY_TRAINS, intervalMinutes: 60, retentionDays: SWEDISH_HISTORY_DAYS,
+  lastBatchCounts: null};
 let db, busy = false;
 
 export async function initSwedishRealizations(database) {
@@ -93,7 +95,9 @@ export async function collectSwedishRealizations(request, now = Date.now()) {
       throw Error('Onvolledige Zweedse realisatiegegevens');
     const rows = normalizeRealizations(items, stations, now);
     await saveRealizations(rows, now);
-    Object.assign(swedishHistoryState, {status: 'ready', lastSuccessAt: new Date(now).toISOString(), count: rows.length, error: null});
+    const lastBatchCounts = Object.fromEntries(SWEDISH_HISTORY_TRAINS.map(train => [train, 0]));
+    for (const row of rows) lastBatchCounts[row.train_number]++;
+    Object.assign(swedishHistoryState, {status: 'ready', lastSuccessAt: new Date(now).toISOString(), count: rows.length, lastBatchCounts, error: null});
   } catch {
     // Never log provider responses, URLs containing credentials or database errors.
     swedishHistoryState.status = 'error';
