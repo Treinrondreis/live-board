@@ -73,6 +73,7 @@ export async function refreshDutchPlan(stations){
 }
 export function startDutchPlan(stations){void refreshDutchPlan(stations);setInterval(()=>void refreshDutchPlan(stations),6*3600000).unref();}
 export function dutchPlannedRows(station,now=Date.now()){return (plan?.rows||[]).filter(r=>r.observedAt===station&&r.plannedTimestamp>=now-600000&&r.plannedTimestamp<now+86400000);}
+export function dutchNightjetPlannedRows(){return (plan?.rows||[]).filter(r=>['40421','421','403','60403'].includes(r.number));}
 export function dutchIceJourneys(){return plan?.iceJourneys||[];}
 const berlinDate=createDutchIceDateCache((calendar,date)=>new Promise((resolve,reject)=>{
  const worker=new Worker(new URL(import.meta.url),{workerData:{berlinCalendar:calendar,date}});
