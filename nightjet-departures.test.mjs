@@ -16,4 +16,6 @@ assert.equal(result([{...report,cancelled:true}])[0].status,'cancelled');
 assert.equal(result([{...report,messageTimestamp:now-1000,expectedTimestamp:now},{...report}])[0].delay,20);
 assert.equal(JSON.stringify(result([report])).includes('private'),false);
 assert.equal(nightjetDepartures([{...plan,plannedTimestamp:now-86400000}],[],now).groups[0].departures.length,0);
+assert.equal(nightjetDepartures([plan],[],now,true,'2026-12-08').groups[0].departures.length,0);
+assert.equal(nightjetDepartures([{...plan,plannedTimestamp:now-86400000}],[],now,true,'2026-12-06').groups[0].departures.length,1);
 console.log('Nightjet departure evidence checks passed');

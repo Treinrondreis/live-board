@@ -1,9 +1,9 @@
 // Public NDOV departures only. Never transfer evidence between train portions.
-export function nightjetDepartures(planned,observations,now=Date.now(),feedFresh=true){
+export function nightjetDepartures(planned,observations,now=Date.now(),feedFresh=true,selectedDate=null){
  const date=t=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Amsterdam',year:'numeric',month:'2-digit',day:'2-digit'}).format(t);
- const today=date(now);
+ const today=selectedDate||date(now);
  return {generatedAt:new Date(now).toISOString(),feedFresh,groups:[['Wenen / Innsbruck',['40421','421']],['Zürich',['403','60403']]].map(([title,numbers])=>{
-  const allowed=r=>numbers.includes(String(r.number))&&r.countryCode==='NL'&&r.eventMode==='departure'&&Number.isFinite(r.plannedTimestamp)&&date(r.plannedTimestamp)>=today&&r.plannedTimestamp<now+36*3600000;
+  const allowed=r=>numbers.includes(String(r.number))&&r.countryCode==='NL'&&r.eventMode==='departure'&&Number.isFinite(r.plannedTimestamp)&&date(r.plannedTimestamp)===today;
   const entries=new Map(),key=r=>[r.number,r.stationShortCode||r.stationCode,r.plannedTimestamp].join('|');
   for(const r of planned.filter(allowed))entries.set(key(r),{plan:r,report:null});
   for(const r of observations.filter(r=>r.source==='NDOV'&&allowed(r))){const k=key(r),e=entries.get(k)||{plan:r,report:null};if(!e.report||r.messageTimestamp>e.report.messageTimestamp)e.report=r;entries.set(k,e);}
