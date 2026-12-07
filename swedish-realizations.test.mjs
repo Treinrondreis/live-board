@@ -61,12 +61,16 @@ test('persistent idempotent storage, correction and retention independent of pro
 test('collector rejects truncated data and exposes successful persistence', async () => {
   const sqlite = new DatabaseSync(':memory:');
   await initSwedishRealizations({sqlite});
-  await collectSwedishRealizations(async () => [{TrainAnnouncement: [base]}, {TrainStation: stations}], now);
+  await collectSwedishRealizations(async () => [{TrainAnnouncement: [base, {...base, AdvertisedTrainIdent: '94'}]}, {TrainStation: stations}], now);
   assert.equal(swedishHistoryState.status, 'ready');
-  assert.equal(swedishHistoryState.count, 1);
+  assert.equal(swedishHistoryState.count, 2);
+  assert.deepEqual(swedishHistoryState.lastBatchCounts, {'93': 1, '94': 1, '98': 0, '99': 0});
+  assert.equal(swedishHistoryState.intervalMinutes, 60);
+  assert.equal(swedishHistoryState.retentionDays, 90);
   await collectSwedishRealizations(async () => [{TrainAnnouncement: Array(10000).fill(base)}, {TrainStation: stations}], now);
   assert.equal(swedishHistoryState.status, 'error');
-  assert.equal(sqlite.prepare('SELECT count(*) n FROM swedish_train_realizations').get().n, 1);
+  assert.deepEqual(swedishHistoryState.lastBatchCounts, {'93': 1, '94': 1, '98': 0, '99': 0});
+  assert.equal(sqlite.prepare('SELECT count(*) n FROM swedish_train_realizations').get().n, 2);
   sqlite.close();
 });
 

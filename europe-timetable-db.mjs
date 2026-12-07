@@ -2,6 +2,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {Unzip,UnzipInflate} from 'fflate';
 import {csvConsumer} from './scotland-timetable-db.mjs';
 import {ukSeconds,ukClock,validUkDate} from './uk-timetable-db.mjs';
+import {compactStopRows} from './timetable-stop-display.mjs';
 
 export const EUROPE_SCHEMA=1;
 export const europeRoutes=Object.freeze({
@@ -108,5 +109,5 @@ export function buildEuropeTable(input,{route,date,direction='out'},meta){
   const rows=codes.flatMap(code=>{const selected=trips.map(t=>t.stops.find(s=>s.code===code)),name=selected.find(Boolean)?.name,required=requiredStops[route].includes(code);if(!name&&!required)return [];
    return ['arrival','departure'].filter(event=>selected.some(s=>s?.[event])||!name&&required).map(event=>({code,name:labels[code]||name,event,times:selected.map(s=>s?.[event]||null)}));
   });
-  return {status:200,payload:{route,date,direction,title:def.title,trips,rows,meta,planned:true}};
+  return {status:200,payload:{route,date,direction,title:def.title,trips,rows:compactStopRows(rows,trips),meta,planned:true}};
 }
