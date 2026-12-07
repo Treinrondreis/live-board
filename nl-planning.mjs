@@ -1,3 +1,4 @@
+import {buildNightjetCalendar,nightjetNumbers} from './nightjet-calendar.mjs';
 import {trackModule} from './memory-stats.mjs';
 import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads';
 import {unzipSync} from 'fflate';
@@ -73,7 +74,19 @@ export async function refreshDutchPlan(stations){
 }
 export function startDutchPlan(stations){void refreshDutchPlan(stations);setInterval(()=>void refreshDutchPlan(stations),6*3600000).unref();}
 export function dutchPlannedRows(station,now=Date.now()){return (plan?.rows||[]).filter(r=>r.observedAt===station&&r.plannedTimestamp>=now-600000&&r.plannedTimestamp<now+86400000);}
-export function dutchNightjetPlannedRows(){return (plan?.rows||[]).filter(r=>['40421','421','403','60403'].includes(r.number));}
+const nightjetDate=createDutchIceDateCache((calendar,date)=>new Promise((resolve,reject)=>{
+ const worker=new Worker(new URL(import.meta.url),{workerData:{nightjetCalendar:calendar,date}});
+ const timeout=setTimeout(()=>{void worker.terminate();reject(Error('IFF-datumverwerking timeout'));},10000);
+ worker.once('message',result=>{clearTimeout(timeout);resolve(result);});
+ worker.once('error',error=>{clearTimeout(timeout);reject(error);});
+ worker.once('exit',code=>{clearTimeout(timeout);if(code)reject(Error('IFF-datumverwerking mislukt'));});
+}));
+export async function dutchNightjetPlan(date){
+ const calendar=plan?.nightjetTimetable;
+ if(!calendar)return null;
+ const result=await nightjetDate(calendar,date);
+ return {...result,rows:result.journeys};
+}
 export function dutchIceJourneys(){return plan?.iceJourneys||[];}
 const berlinDate=createDutchIceDateCache((calendar,date)=>new Promise((resolve,reject)=>{
  const worker=new Worker(new URL(import.meta.url),{workerData:{berlinCalendar:calendar,date}});
@@ -91,13 +104,18 @@ export function combineDutchRows(planned,realtime,now=Date.now()){
  const same=(a,b)=>String(a.number)===String(b.number)&&a.serviceDate===b.serviceDate&&Math.abs(a.plannedTimestamp-b.plannedTimestamp)<3*3600000;
  return [...planned.filter(p=>!realtime.some(r=>same(p,r))),...realtime.filter(r=>!r.departed&&!r.notBoardable&&(r.cancelled?r.plannedTimestamp:r.expectedTimestamp)>=now-600000).map(r=>{const base=planned.find(p=>same(p,r));return base?{...base,...r,futureRoute:r.futureRoute?.length?r.futureRoute:base.futureRoute}:r;})];
 }
-if(!isMainThread&&workerData?.berlinCalendar){
+if(!isMainThread&&workerData?.nightjetCalendar){
+ const calendar=workerData.nightjetCalendar;
+ const result=parseDutchPlan(new Uint8Array(Buffer.from(calendar.archive,'base64')),calendar.stations,calendar.loadedAt,{firstDate:workerData.date,lastDate:workerData.date,encoding:calendar.encoding,trainNumbers:nightjetNumbers});
+ parentPort.postMessage(result.rows.filter(r=>nightjetNumbers.includes(r.number)));
+}else if(!isMainThread&&workerData?.berlinCalendar){
  const calendar=workerData.berlinCalendar;
  const result=parseDutchPlan(new Uint8Array(Buffer.from(calendar.archive,'base64')),calendar.stations||[{code:'HGL',name:'Hengelo'}],calendar.loadedAt,{firstDate:workerData.date,lastDate:workerData.date,iceOnly:true,encoding:calendar.encoding,trainNumbers:iceTimetableNumbers,includeForeign:true});
  parentPort.postMessage(result.iceJourneys);
 }else if(!isMainThread&&workerData?.stations){
  const result=parseDutchPlan(workerData.bytes,workerData.stations,workerData.now);
  result.berlinTimetable=buildDutchIceCalendar(workerData.bytes,workerData.now);
+ result.nightjetTimetable=buildNightjetCalendar(workerData.bytes,workerData.now);
  parentPort.postMessage(result);
 }
 trackModule('nl-planning',()=>({plan:plan||[]}));

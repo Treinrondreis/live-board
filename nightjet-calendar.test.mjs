@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {zipSync,strToU8} from 'fflate';
+import {buildNightjetCalendar} from './nightjet-calendar.mjs';
+import {parseDutchPlan} from './nl-planning.mjs';
+import {createDutchIceDateCache} from './nl-ice-calendar.mjs';
+const block=n=>`#fixture${n}\n%0,${n},0,1,3\n-1,1,3\n&NJ,1,3\n>ASD,1800\n+UT,1830,1832\n<DE,2200`;
+const files={'delivery.dat':'@100,07122026,09122026,0104,Fixture','footnote.dat':'#1\n101','stations.dat':'1,ASD,00,00,NL,0000,,,Voorbeeld Centraal\n1,UT,00,00,NL,0000,,,Voorbeeld Zuid\n0,DE,00,00,D,0000,,,Voorbeeld Buitenland','timetbls.dat':block(40421)+block(403)+block(99999)};
+const bytes=zipSync(Object.fromEntries(Object.entries(files).map(([k,v])=>[k,strToU8(v)])));
+const calendar=buildNightjetCalendar(bytes,Date.parse('2026-12-07T10:00:00Z'));
+assert.equal(calendar.min,'2026-12-07');assert.equal(calendar.max,'2026-12-09');
+const parse=date=>parseDutchPlan(new Uint8Array(Buffer.from(calendar.archive,'base64')),calendar.stations,calendar.loadedAt,{firstDate:date,lastDate:date,encoding:calendar.encoding}).rows;
+assert.deepEqual([...new Set(parse('2026-12-07').map(r=>r.number))],['40421','403']);
+assert.equal(parse('2026-12-08').length,0);
+assert.equal(parse('2026-12-09').length,4);
+const cache=createDutchIceDateCache((_calendar,date)=>parse(date));
+assert.equal((await cache(calendar,'2026-12-09')).journeys.length,4);
+assert.equal((await cache(calendar,'2026-12-10')).journeys.length,0);
+console.log('Nightjet dated calendar checks passed');
