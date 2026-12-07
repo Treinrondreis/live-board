@@ -1,0 +1,4 @@
+#results .west-table{width:min(100%,420px);min-width:0}
+.west-table thead th:first-child,.west-table tbody th{width:72%}
+.west-table td{white-space:nowrap}
+.west-table .day-offset{display:inline-block;margin-left:5px;font-size:10px;color:var(--muted)}
