@@ -14,11 +14,16 @@ try{
   }
   const f='public'+(u.pathname.startsWith('/embed/')?'/nightjet-timetable.html':u.pathname);return route.fulfill({status:fs.existsSync(f)?200:404,contentType:f.endsWith('.js')?'text/javascript':f.endsWith('.css')?'text/css':'text/html',body:fs.existsSync(f)?fs.readFileSync(f):''});
  });
- await page.goto('https://nightjet.test/embed/nightjet?train=40421&date=2027-01-05');await page.getByText('Dienstregeling tijdelijk niet beschikbaar.',{exact:true}).waitFor();await page.clock.fastForward(2001);await page.locator('table').waitFor();
- assert.equal(await page.locator('origin').count(),0);assert.match(await page.locator('tbody').textContent(),/Test <origin>/);assert.equal(await page.locator('tbody .event').first().textContent(),'v.');assert.equal(await page.locator('tbody .event').last().textContent(),'a.');assert.equal(await page.getByRole('button').count(),0);
- for(const train of ['40490','403','402']){const response=page.waitForResponse(r=>r.url().includes('train='+train));await page.locator('#train').selectOption(train);await response;await page.getByRole('heading',{name:new RegExp('NJ '+train)}).waitFor();await page.locator('thead').getByText('NJ '+train,{exact:true}).waitFor();assert.equal(new URL(page.url()).searchParams.get('train'),train);assert.equal(await page.locator('table').count(),1);}
- assert.match(await page.locator('#status').textContent(),/Test Basel/);
- const response=page.waitForResponse(r=>r.url().includes('date=2027-01-06'));await page.locator('#date').fill('2027-01-06');await response;await page.locator('caption').getByText('06-01-2027').waitFor();
+ const expectTrain=async n=>{await page.locator('#route').getByText(new RegExp('Nightjet '+n+' ·')).waitFor();await page.locator('table').waitFor();assert.equal(requests.at(-1).train,n);assert.equal(await page.locator('table').count(),1);};
+ const click=async(selector,n)=>{const response=page.waitForResponse(r=>r.url().includes('train='+n));await page.locator(selector).click();await response;await expectTrain(n);};
+ await page.goto('https://nightjet.test/embed/nj40421?date=2027-01-05');await page.getByText('Dienstregeling tijdelijk niet beschikbaar.',{exact:true}).waitFor();await page.clock.fastForward(2001);await expectTrain('40421');
+ assert.equal(await page.locator('origin').count(),0);assert.match(await page.locator('tbody').textContent(),/Test <origin>/);
+ assert.deepEqual(await page.locator('thead th').allTextContents(),['Station','Aankomst','Vertrek']);assert.equal(await page.locator('tbody tr').first().locator('td').first().textContent(),'–');assert.equal(await page.locator('tbody tr').last().locator('td').last().textContent(),'–');assert.equal(await page.getByText('Volgende dag',{exact:true}).count(),1);
+ assert.equal(await page.getByRole('button',{name:'Toon alle haltes'}).count(),0);
+ await click('#branches [value="innsbruck"]','421');await click('#directions [value="back"]','420');await click('#branches [value="wien"]','40490');
+ assert.equal(new URL(page.url()).searchParams.get('direction'),'back');assert.equal(new URL(page.url()).searchParams.get('branch'),'wien');
+ await page.goto('https://nightjet.test/embed/nj403?date=2027-01-05');await expectTrain('403');assert.equal(await page.locator('#branches').isVisible(),false);await click('#directions [value="back"]','402');assert.match(await page.locator('#route').textContent(),/Test Basel/);
+ const response=page.waitForResponse(r=>r.url().includes('date=2027-01-06'));await page.locator('#date').fill('2027-01-06');await response;await expectTrain('402');assert.equal(new URL(page.url()).searchParams.get('date'),'2027-01-06');
  for(const width of [375,1280]){await page.setViewportSize({width,height:800});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}
- assert.deepEqual(errors,[]);console.log('PASS Nightjet embed: four directions, dates, retry, overnight, escaping, shortened service and mobile layout');
+ assert.deepEqual(errors,[]);console.log('PASS Nightjet embeds: both URLs, six trains, SJ layout, date/direction/branch, retry, overnight, escaping and mobile layout');
 }finally{await browser.close();}

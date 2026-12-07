@@ -7,6 +7,8 @@ import {validSwissDay} from './swiss-timetable-source.mjs';
 export const nightjetTrains={
  '40421':{from:'8400058',to:'8103000',fallback:'8400071',title:'Amsterdam – Wien'},
  '40490':{from:'8103000',to:'8400058',fallback:'8000298',title:'Wien – Amsterdam'},
+ '421':{from:'8400058',to:'8100108',fallback:'8400071',title:'Amsterdam – Innsbruck'},
+ '420':{from:'8100108',to:'8400058',fallback:'8100001',title:'Innsbruck – Amsterdam'},
  '403':{from:'8400058',to:'8503000',fallback:'8400071',title:'Amsterdam – Zürich'},
  '402':{from:'8503000',to:'8400058',fallback:'8500010',title:'Zürich – Amsterdam'}
 };
@@ -16,7 +18,7 @@ const local=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Amsterdam',hour:'2
 const stamp=value=>{
  if(typeof value!=='string'||!/(?:Z|[+-]\d{2}:\d{2})$/.test(value)||!Number.isFinite(Date.parse(value)))return null;
  const result={date:day(Date.parse(value)),time:local.format(Date.parse(value))};
- // These four routes stay in one time zone. Reject impossible spring-DST
+ // These routes stay in one time zone. Reject impossible spring-DST
  // clocks rather than converting a provider's nonexistent 02:xx into 01:xx.
  return value.endsWith('Z')||value.slice(0,10)===result.date&&value.slice(11,16)===result.time?result:null;
 };

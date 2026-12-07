@@ -1136,7 +1136,7 @@ const server=http.createServer(async(req,res)=>{
       const result=await nightjetTimetable({train:url.searchParams.get('train')||undefined,date:url.searchParams.get('date')||undefined});
       res.setHeader('Cache-Control','no-store');return sendJson(res,result.status,result.payload);
     }
-    if(req.method==='GET'&&['/embed/nightjet','/embed/nightjet/'].includes(url.pathname))return sendFile(res,path.join(publicDir,'nightjet-timetable.html'));
+    if(req.method==='GET'&&['/embed/nj40421','/embed/nj40421/','/embed/nj403','/embed/nj403/'].includes(url.pathname))return sendFile(res,path.join(publicDir,'nightjet-timetable.html'));
     if(req.method==='GET'&&url.pathname==='/api/europe-timetable'){
       const result=await europeTimetable({route:url.searchParams.get('route'),date:url.searchParams.get('date')||undefined,direction:url.searchParams.get('direction')||undefined});
       res.setHeader('Cache-Control','no-store');return sendJson(res,result.status,result.payload);

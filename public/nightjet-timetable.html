@@ -1,3 +1,10 @@
 <!doctype html>
-<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nightjet · dienstregeling</title><link rel="stylesheet" href="/koeln-embed.css"><link rel="stylesheet" href="/swiss-timetable.css"><link rel="stylesheet" href="/glasgow-mallaig.css"><link rel="stylesheet" href="/uk-route-timetable.css"><link rel="stylesheet" href="/nightjet-timetable.css"><script defer src="/nightjet-timetable.js"></script></head>
-<body><main class="board"><header class="board-head"><h2 id="title">Nightjet · dienstregeling</h2></header><form class="controls"><label>Reisdatum <input id="date" type="date" required></label><label>Trein / richting <select id="train"><option value="40421">NJ 40421 · Amsterdam → Wien</option><option value="40490">NJ 40490 · Wien → Amsterdam</option><option value="403">NJ 403 · Amsterdam → Zürich</option><option value="402">NJ 402 · Zürich → Amsterdam</option></select></label></form><p id="status" role="status"></p><div id="results" aria-live="polite"></div><p class="credits" id="source"></p><noscript>Schakel JavaScript in voor de dienstregeling.</noscript></main></body></html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nightjet · dienstregeling</title><link rel="stylesheet" href="/koeln-embed.css"><link rel="stylesheet" href="/night-timetable.css"><script defer src="/nightjet-timetable.js"></script></head>
+<body><main class="board">
+ <header class="board-head"><h2 id="title">Nachttrein</h2><span class="live" id="source" hidden></span></header>
+ <div class="controls"><div class="tabs" id="directions" role="group" aria-label="Richting"><button class="tab" type="button" value="out" aria-pressed="true">Heen</button><button class="tab" type="button" value="back" aria-pressed="false">Richting Amsterdam</button></div><label class="date">Vertrekdatum <input type="date" id="date" required></label></div>
+ <div class="tabs branches" id="branches" role="group" aria-label="Bestemming in Oostenrijk" hidden><button class="tab" type="button" value="wien" aria-pressed="true">Wien · NJ 40421</button><button class="tab" type="button" value="innsbruck" aria-pressed="false">Innsbruck · NJ 421</button></div>
+ <div class="route" id="route" hidden></div><p class="status-line" id="status" role="status">Dienstregeling ophalen…</p>
+ <div id="results" aria-live="polite"></div>
+ <noscript><p class="status-line">Schakel JavaScript in voor de dienstregeling.</p></noscript>
+</main></body></html>
