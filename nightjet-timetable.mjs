@@ -21,7 +21,7 @@ const stamp=value=>{
  return value.endsWith('Z')||value.slice(0,10)===result.date&&value.slice(11,16)===result.time?result:null;
 };
 const cleanName=s=>String(s||'').replace(/ \(Bahnsteige [^)]+\)$/,'').replace(/ Bahnhof$/,'');
-const numbered=(line,n)=>line?.mode==='train'&&String(line.fahrtNr)===n&&/^NJ\s*\d+$/.test(line.name||'');
+const numbered=(line,n)=>line?.mode==='train'&&String(line.fahrtNr)===n&&String(line.name||'').replace(/\s/g,'')==='NJ'+n;
 const midnight=date=>{const offset=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Amsterdam',timeZoneName:'longOffset'}).formatToParts(Date.parse(date+'T12:00:00Z')).find(p=>p.type==='timeZoneName').value.replace('GMT','');return new Date(date+'T00:00:00'+offset);};
 
 // Every returned call belongs to one explicitly numbered provider trip. Static
@@ -29,7 +29,9 @@ const midnight=date=>{const offset=new Intl.DateTimeFormat('en-GB',{timeZone:'Eu
 export function nightjetTrip(leg,number,date){
  const def=nightjetTrains[number];if(!def||!numbered(leg?.line,number))return null;
  const departure=stamp(leg.plannedDeparture),arrival=stamp(leg.plannedArrival);
- if(departure?.date!==date||!arrival||Date.parse(leg.plannedArrival)<=Date.parse(leg.plannedDeparture))return null;
+ if(!departure&&String(leg.plannedDeparture||'').startsWith(date))throw Error('Ongeldige vertrekdatum of tijd');
+ if(departure?.date!==date)return null;
+ if(!arrival||Date.parse(leg.plannedArrival)<=Date.parse(leg.plannedDeparture))throw Error('Ongeldige aankomstdatum of tijd');
  if(!leg.origin?.id||!leg.destination?.id||leg.origin.id!==def.from&&leg.destination.id!==def.to)return null;
  const calls=leg.stopovers;if(!Array.isArray(calls)||calls.length<2||calls.length>100||calls[0].stop?.id!==leg.origin.id||calls.at(-1).stop?.id!==leg.destination.id)throw Error('Onvolledige ritdetails');
  if(calls[0].plannedDeparture!==leg.plannedDeparture||calls.at(-1).plannedArrival!==leg.plannedArrival)throw Error('Riteindpunten verschillen');
@@ -48,7 +50,7 @@ export function nightjetTrip(leg,number,date){
 }
 export function nightjetRows(trips){
  // One direction per response; an uncommon second provider variant stays a
- // separate column instead of being silently merged into a fictitious trip.
+ // separate table instead of being silently merged into a fictitious trip.
  const order=[];for(const trip of trips)for(const stop of trip.stops)if(!order.some(s=>s.code===stop.code))order.push(stop);
  const rows=order.flatMap(stop=>['arrival','departure'].map(event=>({code:stop.code,name:stop.name,event,times:trips.map(t=>{const s=t.stops.find(s=>s.code===stop.code),time=s?.[event];return time?{...time,cancelled:t.cancelled||s.cancelled}:null;})})).filter(row=>row.times.some(Boolean)));
  return compactStopRows(rows,trips);

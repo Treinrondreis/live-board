@@ -21,6 +21,8 @@ test('all four numbered trains retain planned overnight calls, compact rows and 
 test('wrong number, IC seat cars, transfers, partial calls and impossible DST times cannot approve a Nightjet',()=>{
  assert.equal(nightjetTrip(leg('402'),'40421',date),null);
  const seat=leg('403');seat.line={mode:'train',name:'IC 60403',fahrtNr:'60403'};assert.equal(nightjetTrip(seat,'403',date),null);
+ const mismatch=leg();mismatch.line.name='NJ 403';assert.equal(nightjetTrip(mismatch,'40421',date),null);
+ const invalidEnd=leg();invalidEnd.plannedArrival='invalid';assert.throws(()=>nightjetTrip(invalidEnd,'40421',date),/aankomstdatum/);
  const cut=leg();cut.stopovers.pop();assert.throws(()=>nightjetTrip(cut,'40421',date),/Onvolledige/);
  const dst=leg('403','2027-03-27');dst.plannedArrival=dst.stopovers.at(-1).plannedArrival='2027-03-28T06:00:00+02:00';dst.stopovers[1].plannedArrival='2027-03-28T02:01:00+02:00';dst.stopovers[1].plannedDeparture='2027-03-28T02:03:00+02:00';assert.throws(()=>nightjetTrip(dst,'403','2027-03-27'),/lokale tijd/);
 });
