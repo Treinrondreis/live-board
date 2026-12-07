@@ -1,3 +1,4 @@
+if(location.pathname.startsWith('/embed/')||new URLSearchParams(location.search).get('embed')==='1')document.documentElement.classList.add('embedded');
 const groups=document.querySelector('#groups'),status=document.querySelector('#status');
 const time=t=>t==null?'Onbekend':new Intl.DateTimeFormat('nl-NL',{timeZone:'Europe/Amsterdam',hour:'2-digit',minute:'2-digit'}).format(t);
 const day=t=>new Intl.DateTimeFormat('nl-NL',{timeZone:'Europe/Amsterdam',weekday:'short',day:'numeric',month:'short'}).format(t);

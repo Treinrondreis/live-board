@@ -1095,6 +1095,7 @@ const pageRoutes={
   "/beheer":"/board-admin.html","/beheer/":"/board-admin.html","/mobile":"/mobile.html","/mobile/":"/mobile.html",
   "/embed/duesseldorf":"/koeln-embed.html","/embed/duesseldorf/":"/koeln-embed.html",
   "/embed/koeln":"/koeln-embed.html","/embed/koeln/":"/koeln-embed.html",
+  "/embed/nightjet-vertrek":"/nightjet-departures.html","/embed/nightjet-vertrek/":"/nightjet-departures.html",
   "/nightjet-vertrek":"/nightjet-departures.html","/nightjet-vertrek/":"/nightjet-departures.html",
   "/nightjets":"/nightjets.html","/nightjets/":"/nightjets.html",
   "/duesseldorf":"/station-mobile.html","/duesseldorf/":"/station-mobile.html",
