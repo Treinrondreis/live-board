@@ -6,6 +6,7 @@ import {scotlandTimetableSource} from './scotland-timetable-source.mjs';
 import {createUkRouteTimetable,ukRouteDefinitions} from './uk-route-timetable.mjs';
 import {createEuropeTimetable} from './europe-timetable.mjs';
 import {createNightjetTimetable} from './nightjet-timetable.mjs';
+import {createScenicTimetable,scenicRoutes} from './scenic-route-timetable.mjs';
 import {europeRoutes} from './europe-timetable-db.mjs';
 import {createSwissTimetableSource} from './swiss-timetable-source.mjs';
 import {createSwissTimetable} from './swiss-timetable.mjs';
@@ -1131,6 +1132,7 @@ const swissTimetableSource=createSwissTimetableSource();
 const swissTimetable=createSwissTimetable(swissTimetableSource);
 const europeTimetable=createEuropeTimetable();
 const nightjetTimetable=createNightjetTimetable();
+const scenicTimetable=createScenicTimetable(swissTimetableSource);
 const sjTimetable=createSjTimetable(requestSwedishData);
 const westHighlandTimetable=createWestHighlandTimetable();
 const ukRouteTimetable=createUkRouteTimetable();
@@ -1138,6 +1140,11 @@ const server=http.createServer(async(req,res)=>{
   enableCompression(req,res);
   try{
     const url=new URL(req.url,`http://${req.headers.host}`);
+    if(req.method==='GET'&&url.pathname==='/api/scenic-timetable'){
+      const result=await scenicTimetable({route:url.searchParams.get('route'),date:url.searchParams.get('date')||undefined,direction:url.searchParams.get('direction')||undefined});
+      res.setHeader('Cache-Control','no-store');return sendJson(res,result.status,result.payload);
+    }
+    if(req.method==='GET'&&Object.keys(scenicRoutes).some(route=>url.pathname==='/embed/'+route||url.pathname==='/embed/'+route+'/'))return sendFile(res,path.join(publicDir,'scenic-timetable.html'));
     if(req.method==='GET'&&url.pathname==='/api/nightjet-timetable'){
       const result=await nightjetTimetable({train:url.searchParams.get('train')||undefined,date:url.searchParams.get('date')||undefined});
       res.setHeader('Cache-Control','no-store');return sendJson(res,result.status,result.payload);

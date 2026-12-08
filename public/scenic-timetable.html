@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dienstregeling</title><link rel="stylesheet" href="/koeln-embed.css"><link rel="stylesheet" href="/night-timetable.css"><script defer src="/scenic-timetable.js"></script></head>
+<body><main class="board">
+ <header class="board-head"><h2 id="title">Dienstregeling</h2><span class="live" id="source" hidden></span></header>
+ <div class="controls"><div class="tabs" id="directions" role="group" aria-label="Richting"><button class="tab" type="button" value="out" aria-pressed="true">Heen</button><button class="tab" type="button" value="back" aria-pressed="false">Terug</button></div><label class="date">Vertrekdatum <input type="date" id="date" required></label></div>
+ <div class="controls" id="train-control" hidden><label class="date">Trein <select id="train" aria-label="Trein"></select></label></div>
+ <div class="route" id="route" hidden></div><p class="status-line" id="status" role="status">Dienstregeling ophalen…</p>
+ <div id="results" aria-live="polite"></div><p class="status-line" id="note" hidden></p>
+ <noscript><p class="status-line">Schakel JavaScript in voor de dienstregeling.</p></noscript>
+</main></body></html>
