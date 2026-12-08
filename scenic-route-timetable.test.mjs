@@ -48,6 +48,8 @@ test('Patrick through-train proof requires exact category/number, active calenda
  const index=parsePatrickRoute(feed(),now()),r=buildPatrickRoute(index,date,'out');assert.equal(r.trips.length,1);assert.deepEqual(r.trips[0].proof,['a','b']);assert.equal(r.trips[0].stops.length,3);assert.equal(r.trips[0].arrival.time,'11:00');assert.equal(r.meta.source,'Patrick / GTFS.de');
  for(const options of [{number:'173'},{secondDay:'20270120'},{gap:'09:55:00'}])assert.equal(buildPatrickRoute(parsePatrickRoute(feed(options),now()),date,'out').trips.length,0);
  const excluded=parsePatrickRoute(feed(),now());excluded.exceptions['two|20270119']='2';assert.equal(buildPatrickRoute(excluded,date,'out').trips.length,0);
+ const technical=parsePatrickRoute(feed(),now());technical.trips[0].stops[1].pickup=technical.trips[0].stops[1].dropoff=technical.trips[1].stops[0].pickup=technical.trips[1].stops[0].dropoff='1';
+ const linked=buildPatrickRoute(technical,date,'out').trips[0];assert.deepEqual(linked.proof,['a','b']);assert.equal(linked.stops.length,2);
 });
 test('Patrick refresh is coalesced, failures do not become empty success, and feed coverage is enforced',async()=>{
  let calls=0;const index=parsePatrickRoute(feed(),now()),get=createPatrickRouteTimetable({now,load:async()=>null,save:async()=>{},refresh:async()=>{calls++;return index;}});

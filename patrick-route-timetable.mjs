@@ -50,7 +50,9 @@ export function buildPatrickRoute(index,date,direction){
    if(++paths>2000)throw Error('Te veel mogelijke ritkoppelingen');
    const target=stops.findIndex((s,i)=>i>0&&s.code===end&&s.dropoff!=='1');
    if(target>0){const calls=stops.slice(0,target+1).map(s=>({...s}));calls[0].arrival=null;calls.at(-1).departure=null;const departure=calls[0].departure,arrival=calls.at(-1).arrival;if(!departure||!arrival||duration(departure,arrival)<=0)return;
-    const trip={id:ids.join('+'),number:root.number,label:root.category+' '+root.number,departure,arrival,stops:calls.map(({code,name,arrival,departure})=>({code,name,arrival,departure})),proof:ids};
+    // Keep technical boundary calls for proof, but do not offer them as
+    // passenger stops when both boarding and alighting are prohibited.
+    const trip={id:ids.join('+'),number:root.number,label:root.category+' '+root.number,departure,arrival,stops:calls.filter((s,i)=>i===0||i===calls.length-1||s.pickup!=='1'||s.dropoff!=='1').map(({code,name,arrival,departure})=>({code,name,arrival,departure})),proof:ids};
     found.set(JSON.stringify([trip.label,trip.stops]),trip);return;
    }
    if(ids.length>=4)return;const last=stops.at(-1),arrival=last.arrival||last.departure;if(!arrival)return;
