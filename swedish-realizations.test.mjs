@@ -64,12 +64,12 @@ test('collector rejects truncated data and exposes successful persistence', asyn
   await collectSwedishRealizations(async () => [{TrainAnnouncement: [base, {...base, AdvertisedTrainIdent: '94'}]}, {TrainStation: stations}], now);
   assert.equal(swedishHistoryState.status, 'ready');
   assert.equal(swedishHistoryState.count, 2);
-  assert.deepEqual(swedishHistoryState.lastBatchCounts, {'93': 1, '94': 1, '98': 0, '99': 0});
+  assert.deepEqual(swedishHistoryState.lastBatchCounts, {'93': 1, '94': 1, '98': 0, '99': 0, '3992': 0, '3995': 0});
   assert.equal(swedishHistoryState.intervalMinutes, 60);
   assert.equal(swedishHistoryState.retentionDays, 90);
   await collectSwedishRealizations(async () => [{TrainAnnouncement: Array(10000).fill(base)}, {TrainStation: stations}], now);
   assert.equal(swedishHistoryState.status, 'error');
-  assert.deepEqual(swedishHistoryState.lastBatchCounts, {'93': 1, '94': 1, '98': 0, '99': 0});
+  assert.deepEqual(swedishHistoryState.lastBatchCounts, {'93': 1, '94': 1, '98': 0, '99': 0, '3992': 0, '3995': 0});
   assert.equal(sqlite.prepare('SELECT count(*) n FROM swedish_train_realizations').get().n, 2);
   sqlite.close();
 });
@@ -83,9 +83,29 @@ test('Postgres uses a bounded bulk upsert with separate 90-day cleanup', async (
   assert.equal(calls[2][1][0], now - 90 * 86400000);
 });
 
-test('query selects all four trains and includes real arrival and departure fields', () => {
+test('query selects main and Luleå branch trains and includes real arrival and departure fields', () => {
   const query = realizationQuery(now);
-  assert.match(query, /93,94,98,99/);
+  assert.match(query, /93,94,98,99,3992,3995/);
   assert.match(query, /TimeAtLocationWithSeconds/);
   assert.ok(!query.includes('value="Avgang"'));
+});
+
+test('Luleå branch keeps its source numbers, separate events and calendar dates', async () => {
+  const sqlite = new DatabaseSync(':memory:');
+  await initSwedishRealizations({sqlite});
+  try {
+    const south = {...base, AdvertisedTrainIdent: '3992', ActivityType: 'Avgang'};
+    const north = {...base, AdvertisedTrainIdent: '3995'};
+    const previous = {...south, AdvertisedTimeAtLocation: '2026-06-04T10:00:00Z',
+      TimeAtLocationWithSeconds: '2026-06-04T10:05:31Z'};
+    const rows = normalizeRealizations([south, north, previous,
+      {...south, AdvertisedTrainIdent: '13992'}], stations, now);
+    await saveRealizations(rows, now);
+    assert.equal(rows.length, 3);
+    assert.deepEqual(new Set(rows.map(r => r.train_number)), new Set(['3992', '3995']));
+    assert.equal(rows.filter(r => r.train_number === '3992').length, 2);
+    assert.equal(new Set(rows.map(r => r.event_id)).size, 3);
+    assert.deepEqual(new Set(rows.map(r => r.event_mode)), new Set(['arrival', 'departure']));
+    assert.equal(sqlite.prepare('SELECT count(*) n FROM swedish_train_realizations').get().n, 3);
+  } finally { sqlite.close(); }
 });
