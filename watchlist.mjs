@@ -59,7 +59,7 @@ const CORRIDORS = [
 ];
 
 // Treinnummers die de bestaande treinrapporten nodig hebben.
-const REPORT_NUMBERS = new Set([...reportGroups.flatMap(g => g.trains), '421', '490', '40421', '40490', '1074', '1072'].map(digits));
+const REPORT_NUMBERS = new Set([...reportGroups.flatMap(g => g.trains), '420', '421', '490', '40421', '40490', '1074', '1072'].map(digits));
 
 export function createWatchlist({extraNumbers = () => []} = {}) {
   function reason(e) {

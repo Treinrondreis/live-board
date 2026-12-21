@@ -62,7 +62,10 @@ export function createPunctualityArchive(db,options={}){
   if(!status.ready)return;await refresh();const rows=[];
   for(const train of trains){const row=punctualityRow(train,source,at);if(!row)continue;
    const links=selection.legs.filter(leg=>punctualityLegMatches(row,leg));
-   if(!links.length&&!screenMatch({...train,source}))continue;
+   // Keep the Dutch 420's own NDOV evidence even without a booking or screen.
+   // This is retention only: it never aliases 420 to an international number.
+   const fixedNdovTrain=row.train_number==='420'&&['NDOV','NDOV_RIT'].includes(row.source);
+   if(!links.length&&!fixedNdovTrain&&!screenMatch({...train,source}))continue;
    rows.push({row,links});
   }
   // Bounded batches, compact changed states only; no raw board payloads or customer names.
