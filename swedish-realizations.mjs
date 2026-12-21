@@ -1,5 +1,6 @@
 // Compact final-event history, independent of the short-lived departure boards.
-export const SWEDISH_HISTORY_TRAINS = Object.freeze(['93', '94', '98', '99']);
+// Keep the Luleå branch's source numbers separately; they are not aliases for 93/94.
+export const SWEDISH_HISTORY_TRAINS = Object.freeze(['93', '94', '98', '99', '3992', '3995']);
 const DAY = 86400000;
 export const SWEDISH_HISTORY_DAYS = 90;
 export const swedishHistoryState = {status: 'starting', lastSuccessAt: null, count: 0, error: null,
