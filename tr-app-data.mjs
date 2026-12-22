@@ -1,7 +1,8 @@
 import {trackModule} from './memory-stats.mjs';
 import {contentUrl,getTrips} from './tr-app-content.mjs';
 import fs from 'node:fs/promises';
-import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads';
+import {IsolatedWorker as Worker} from './isolated-worker.mjs';
+import {isMainThread,parentPort,workerData} from 'node:worker_threads';
 import {unzipSync} from 'fflate';
 import {XMLParser} from 'fast-xml-parser';
 import {parseDutchPlan,combineDutchRows} from './nl-planning.mjs';

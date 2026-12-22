@@ -1,6 +1,7 @@
 import {buildNightjetCalendar,nightjetNumbers} from './nightjet-calendar.mjs';
 import {trackModule} from './memory-stats.mjs';
-import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads';
+import {IsolatedWorker as Worker} from './isolated-worker.mjs';
+import {isMainThread,parentPort,workerData} from 'node:worker_threads';
 import {unzipSync} from 'fflate';
 import {saveBoardCache,loadBoardCache} from './board-cache.mjs';
 import {buildDutchIceCalendar,createDutchIceDateCache} from './nl-ice-calendar.mjs';

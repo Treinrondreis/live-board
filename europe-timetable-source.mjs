@@ -1,4 +1,5 @@
-import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads';
+import {IsolatedWorker as Worker} from './isolated-worker.mjs';
+import {isMainThread,parentPort,workerData} from 'node:worker_threads';
 import {mkdir,readFile,writeFile,rename,rm,readdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';

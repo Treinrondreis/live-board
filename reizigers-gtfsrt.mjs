@@ -1,7 +1,8 @@
 import bindings from 'gtfs-realtime-bindings';
 import {unzipSync,strFromU8} from 'fflate';
 import {csv,visitZipCsv} from './reisschema-feeds.mjs';
-import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads';
+import {IsolatedWorker as Worker} from './isolated-worker.mjs';
+import {isMainThread,parentPort,workerData} from 'node:worker_threads';
 
 export function trainIdentity(label){
  const text=String(label||'').toUpperCase().trim();

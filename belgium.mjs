@@ -3,7 +3,8 @@ import {belgianIcePlans,archiveBelgianIce} from './belgian-journeys.mjs';
 import {saveBoardCache,loadBoardCache} from './board-cache.mjs';
 import {unzipSync,strFromU8} from 'fflate';
 import {recordObservations} from './storage.mjs';
-import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads';
+import {IsolatedWorker as Worker} from './isolated-worker.mjs';
+import {isMainThread,parentPort,workerData} from 'node:worker_threads';
 export const belgianStations={
   oostende:{name:'Oostende',uic:'8891702'},
   mechelen:{name:'Mechelen',uic:'8822004'},
