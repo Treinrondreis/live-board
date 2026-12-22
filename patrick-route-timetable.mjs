@@ -1,4 +1,5 @@
-import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads';
+import {IsolatedWorker as Worker} from './isolated-worker.mjs';
+import {isMainThread,parentPort,workerData} from 'node:worker_threads';
 import {visitZipCsv} from './gtfs-csv.mjs';
 import {gtfsClock} from './reisschema-feeds.mjs';
 import {validSwissDay,swissDay} from './swiss-timetable-source.mjs';

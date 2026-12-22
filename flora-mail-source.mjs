@@ -1,5 +1,5 @@
 import {nsOption} from './flora-options.mjs';
-import {Worker} from 'node:worker_threads';
+import {IsolatedWorker as Worker} from './isolated-worker.mjs';
 import {dfdsSender,dfdsLinks,dfdsPDF,dfdsLegDocuments} from './flora-dfds.mjs';
 export const decodeEntities=s=>String(s||'').replace(/&(?:amp|quot|apos|lt|gt|nbsp|#39|#x27);/gi,x=>({'&amp;':'&','&quot;':'"','&apos;':"'",'&lt;':'<','&gt;':'>','&nbsp;':' ','&#39;':"'",'&#x27;':"'"})[x.toLowerCase()]||x);
 export const plainHTML=s=>decodeEntities(String(s).replace(/<(style|script)\b[^>]*>[\s\S]*?<\/\1>/gi,'').replace(/<!--[\s\S]*?-->/g,'').replace(/<[^>]*>/g,' ')).replace(/&#(x[0-9a-f]+|\d+);/gi,(_,code)=>{const n=code[0].toLowerCase()==='x'?parseInt(code.slice(1),16):Number(code);return n<=0x10ffff?String.fromCodePoint(n):' ';}).replace(/&shy;|[\u00ad\u034f]/g,'').replace(/\s+/g,' ').trim();

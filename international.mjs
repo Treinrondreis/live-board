@@ -1,7 +1,8 @@
 import {trackModule} from './memory-stats.mjs';
 import {unzipSync,strFromU8} from 'fflate';
 import GTFS from 'gtfs-realtime-bindings';
-import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads';
+import {IsolatedWorker as Worker} from './isolated-worker.mjs';
+import {isMainThread,parentPort,workerData} from 'node:worker_threads';
 import {csv,dayKey,gtfsTime} from './belgium.mjs';
 import {saveBoardCache,loadBoardCache} from './board-cache.mjs';
 import {frenchCurrentTrack} from './france.mjs';

@@ -43,7 +43,9 @@ test('only booking confirmation links from DFDS are fetched, redirects stay with
  assert.equal(count,1);assert.equal(m.issues.length,0);assert.equal(m.docs.filter(d=>d.dfdsLeg).length,2);assert.equal(m.dfdsVersion,1);
 });
 test('DFDS-only control preserves hotel checks and never performs a broad mailbox scan',async()=>{
- const hotel={_key:'hotel',tag:'hotel',title:'Hotel Test',startDate:'2026-12-10',endDate:'2026-12-12'},booking={...b,todos:[...b.todos,hotel]};
+ const hotel={_key:'hotel',tag:'hotel',title:'Hotel Test',startDate:'2026-12-10',endDate:'2026-12-12'},year=String(new Date().getUTCFullYear()+1);
+ // This test checks a future-booking mailbox selection, independently of today.
+ const booking={...b,todos:[...b.todos,hotel].map(t=>({...t,startDate:year+t.startDate.slice(4),endDate:year+t.endDate.slice(4)}))};
  let state={...emptyState(),bookings:[booking],emailChecks:{6622:{stays:[{todoKey:'hotel',state:'found',explanation:'preserve'}]}},emailCheckpoint:{at:'unchanged'}};
  const kv=new Map(),queries=[];
  const c=createMailControl({read:async k=>structuredClone(kv.get(k)||{value:{},revision:0}),write:async(k,value,r)=>{kv.set(k,{value:structuredClone(value),revision:r+1});return r+1;},readState:async()=>({state:structuredClone(state),revision:0}),writeState:async s=>{state=s;return 1;},sync:async()=>[booking],google:{status:async()=>({connected:true}),reader:async()=>async(path,args)=>{queries.push(args.q);return {messages:[]};}}});
