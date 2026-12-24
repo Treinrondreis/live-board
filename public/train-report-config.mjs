@@ -9,8 +9,8 @@ export const reportGroups = [
   {id:'nightjet-west',title:'NJ 40490 Wien – Amsterdam',direction:'Richting Amsterdam',trains:['40490'],stations:['Amsterdam Centraal','Utrecht Centraal','Arnhem Centraal'],category:'NJ'},
   {id:'prague-east',title:'Railjet (Kopenhagen –) Hamburg – Praag',direction:'Richting Praag',trains:['177','385'],category:'RJ',categories:['RJ','RJX','EC'],stations:['Dresden Hbf','Praha hl.n.','Praha-Holešovice','Hamburg Hbf','Hamburg-Altona'],eventModes:{'Dresden Hbf':'departure','Praha hl.n.':'arrival','Praha-Holešovice':'arrival','Hamburg Hbf':'departure','Hamburg-Altona':'departure'},note:'RJ 177 rijdt via Praha-Holešovice, zonder Praha hl.n. RJ 385 rijdt naar Praha hl.n. Een ontbrekende meting blijft ?.'},
   {id:'prague-west',title:'Railjet Praag – Hamburg (– Kopenhagen)',direction:'Richting Hamburg',trains:['384','178','382'],category:'RJ',categories:['RJ','RJX','EC'],stations:['Berlin Hbf','Hamburg Hbf','Dresden Hbf','Praha hl.n.','Praha-Holešovice'],eventModes:{'Berlin Hbf':'departure','Hamburg Hbf':'arrival','Dresden Hbf':'departure','Praha hl.n.':'departure','Praha-Holešovice':'departure'},note:'Vertrek uit Praag rond 06.31, 08.31 en 10.31; tijden kunnen per reisdag wijzigen.'},
-  {id:'sweden-north',title:'Stockholm – Boden – Narvik / Luleå',direction:'Richting noorden',trains:['94','98','3995'],category:'Trein',categories:['SJ'],sources:['Trafikverket'],stations:['Boden C','Narvik','Luleå','Stockholm C','Kiruna','Riksgränsen'],eventModes:{'Stockholm C':'departure','Narvik':'arrival','Luleå':'arrival'},note:'3995 is het aparte treindeel Boden–Luleå. Narvik heeft nog geen opgeslagen metingen in deze bron.'},
-  {id:'sweden-south',title:'Narvik / Luleå – Boden – Stockholm',direction:'Richting zuiden',trains:['93','99','3992'],category:'Trein',categories:['SJ'],sources:['Trafikverket'],stations:['Stockholm C','Boden C','Narvik','Luleå','Kiruna','Riksgränsen'],eventModes:{'Stockholm C':'arrival','Narvik':'departure','Luleå':'departure'},note:'3992 is het aparte treindeel Luleå–Boden. Narvik heeft nog geen opgeslagen metingen in deze bron.'},
+  {id:'sweden-north',title:'Stockholm – Boden – Narvik / Luleå',direction:'Richting noorden',trains:['94','98','3995'],category:'Trein',categories:['SJ'],sources:['Trafikverket','Bane NOR'],stations:['Boden C','Narvik','Luleå','Stockholm C','Kiruna','Riksgränsen'],eventModes:{'Stockholm C':'departure','Narvik':'arrival','Luleå':'arrival'},note:'3995 is het aparte treindeel Boden–Luleå. Narvik wordt apart gemeten via Bane NOR.'},
+  {id:'sweden-south',title:'Narvik / Luleå – Boden – Stockholm',direction:'Richting zuiden',trains:['93','99','3992'],category:'Trein',categories:['SJ'],sources:['Trafikverket','Bane NOR'],stations:['Stockholm C','Boden C','Narvik','Luleå','Kiruna','Riksgränsen'],eventModes:{'Stockholm C':'arrival','Narvik':'departure','Luleå':'departure'},note:'3992 is het aparte treindeel Luleå–Boden. Narvik wordt apart gemeten via Bane NOR.'},
   {id:'swiss',title:'ICE Zwitserland – Keulen',direction:'Richting Keulen',trains:['108','106'],stations:['Köln Hbf','Düsseldorf Hbf','Frankfurt Flughafen']}
 ];
 export const stationAliases = {
@@ -33,8 +33,8 @@ export const stationAliases = {
   'Berlin Gesundbrunnen':['Berlin Gesundbrunnen','Berlin-Gesundbrunnen']
 };
 const dutchReportStations=new Set(['Amsterdam Centraal','Amersfoort Centraal','Deventer','Hengelo','Utrecht Centraal','Arnhem Centraal']);
-export const reportSources = group => group.sources || ['DB','NDOV'];
-export const defaultReportSource = (group,station=group.stations[0]) => group.sources?.[0] || (dutchReportStations.has(station)?'NDOV':'DB');
+export const reportSources = (group,station) => group.sources ? group.sources.filter(source=>source!=='Bane NOR'||!station||station==='Narvik') : ['DB','NDOV'];
+export const defaultReportSource = (group,station=group.stations[0]) => station==='Narvik'&&group.sources?.includes('Bane NOR')?'Bane NOR':group.sources?.[0] || (dutchReportStations.has(station)?'NDOV':'DB');
 export const normalizeStation = value => value.normalize('NFKC').trim().toLowerCase();
 export const aliasesFor = station => (stationAliases[station] || [station]).map(normalizeStation);
 export function reportNumbers(group,date) {

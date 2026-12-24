@@ -6,6 +6,7 @@ import {reportSelection,readTrainReport,journeyReportRows} from './train-report.
 import {delayClass,reportNumbers,reportGroups} from './public/train-report-config.mjs';
 import {initSwedishRealizations,saveRealizations} from './swedish-realizations.mjs';
 import {swedishReportRows} from './swedish-train-report.mjs';
+import {initNarvikHistory} from './narvik-history.mjs';
 
 const now=Date.parse('2026-11-07T11:00:00Z');
 function database(){const sqlite=new DatabaseSync(':memory:');sqlite.exec('CREATE TABLE journey_archive(train_number TEXT,service_date TEXT,state_json TEXT)');const q=async(sql,args=[])=>{const bound=[];return sqlite.prepare(sql.replace(/\$(\d+)/g,(_,n)=>{bound.push(args[+n-1]);return '?';})).all(...bound);};return{sqlite,q};}
@@ -50,7 +51,7 @@ test('temporary Hannover numbers are retained, independently measured and aligne
 });
 
 test('Swedish report reads actual events from its own archive, with separate portions, cancellation and local dates',async()=>{
- const {sqlite,q}=database();await initSwedishRealizations({sqlite});
+ const {sqlite,q}=database();await initSwedishRealizations({sqlite});await initNarvikHistory({sqlite});
  const planned=Date.parse('2026-11-05T23:30:00Z'),actual=planned+20*60000;
  const base={event_id:'example-north',train_number:'94',station_code:'EXAMPLE',station_name:'Boden C',event_mode:'arrival',
    planned_at:planned,actual_at:actual,cancelled:0,service_date:'2026-11-05',source_modified_at:actual,collected_at:actual};

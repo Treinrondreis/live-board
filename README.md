@@ -50,7 +50,9 @@ De tijdelijke nummers zijn gecontroleerd in de internationale ÖBB-dienstregelin
 De Zweedse tabellen lezen alleen de bestaande, geïndexeerde `swedish_train_realizations` (90 dagen).
 93/94, 98/99 en de Luleå-delen 3992/3995 blijven afzonderlijk. Dit veroorzaakt geen extra bronverzoeken.
 Alleen bevestigde realisaties of expliciete uitval tellen; ontbrekende metingen blijven `?`.
-Voor Narvik bevat deze Zweedse bron nog geen opgeslagen metingen. Datum betekent steeds de lokale geplande meetdatum,
+Narvik gebruikt apart Bane NOR SIRI-SM: één stationsverzoek per minuut en 90 dagen opslag
+van aankomst- en vertrekmetingen. Zie [Narvik-metingen](docs/narvik-history.md). Een lege bronlijst
+blijft onbekend en bevestigt geen punctualiteit. Datum betekent steeds de lokale geplande meetdatum,
 ook wanneer de nachttrein de vorige avond vertrok. Deze wijziging schrijft niet naar Sanity.
 
 ## Schermwissel

@@ -68,6 +68,7 @@ import {restoreDutchPlan,startDutchPlan,dutchPlannedRows,dutchNightjetPlan,dutch
 import {loadBoardCache,saveBoardCache} from './board-cache.mjs';
 import {swissStations,swissState,startSwiss,restoreSwiss,swissPayload} from './swiss.mjs';
 import {norwegianStations,enturState,startEntur,restoreEntur,norwegianPayload} from './entur.mjs';
+import {startNarvikHistory,narvikHistoryState} from './narvik-history.mjs';
 import {belgianStations,belgiumState,startBelgium,restoreBelgium,belgianPayload,belgianScreenRows} from './belgium.mjs';
 import {startJourneyPlanning,parseRitJourneys,recordJourneySnapshot,getJourney,listJourneys,getJourneyRevisions,journeyImportState,journeyPage} from "./journeys.mjs";
 import http from "node:http";
@@ -1335,6 +1336,7 @@ const server=http.createServer(async(req,res)=>{
     if(belgianPage&&Object.hasOwn(rfiStations,belgianPage))return sendJson(res,200,applyBoardSettings(belgianPage,italianEmbedPayload(belgianPage)));
     if(belgianPage&&belgianStations[belgianPage])return sendJson(res,200,applyBoardSettings(belgianPage,belgianPayload(belgianPage)));
     if(url.pathname==="/api/entur/status")return sendJson(res,200,enturState);
+    if(url.pathname==="/api/narvik/history/status"){res.setHeader('Cache-Control','no-store');return sendJson(res,200,narvikHistoryState);}
     if(belgianPage&&norwegianStations[belgianPage])return sendJson(res,200,applyBoardSettings(belgianPage,norwegianPayload(belgianPage)));
     if(url.pathname==="/api/swiss/status")return sendJson(res,200,swissState);
     if(belgianPage&&Object.hasOwn(swissStations,belgianPage))return sendJson(res,200,applyBoardSettings(belgianPage,swissPayload(belgianPage)));
@@ -1397,6 +1399,7 @@ server.listen(PORT,async()=>{
   void startNdov();
   startBelgium();
   startEntur();
+  startNarvikHistory();
   startRfi();
   startSweden();
   startOebb();

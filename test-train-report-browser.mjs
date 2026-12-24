@@ -38,6 +38,12 @@ try{
   await sweden.getByRole('combobox',{name:/^Meetstation/}).selectOption('Narvik');
   await sweden.locator('.matrix:not([aria-busy])').waitFor();
   assert.equal(requests.at(-1).station,'Narvik');
+  assert.equal(requests.at(-1).source,'Bane NOR');
+  assert.equal(await sweden.getByRole('combobox',{name:/^Bron/}).inputValue(),'Bane NOR');
+  await sweden.getByRole('combobox',{name:/^Meetstation/}).selectOption('Boden C');
+  await sweden.locator('.matrix:not([aria-busy])').waitFor();
+  assert.equal(await sweden.getByRole('combobox',{name:/^Bron/}).inputValue(),'Trafikverket');
+  assert.equal(await sweden.getByRole('combobox',{name:/^Bron/}).locator('option[value="Bane NOR"]').count(),0);
   assert.match(await page.locator('#rapport-sweden-south thead').textContent(),/Trein 93.*Trein 99.*Trein 3992/);
   const first=page.locator('section').first();
   assert.equal(await first.locator('tbody tr').count(),30);
