@@ -1,5 +1,6 @@
 import {reportGroups,reportNumbers,reportColumns,allReportNumbers,reportSources,aliasesFor,normalizeStation,defaultReportSource} from './public/train-report-config.mjs';
 import {readSwedishReportRows} from './swedish-train-report.mjs';
+import {readNarvikReportRows} from './narvik-history.mjs';
 
 const day = ms => new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Amsterdam',year:'numeric',month:'2-digit',day:'2-digit'}).format(ms);
 const shift = (date,n) => new Date(Date.parse(date+'T12:00:00Z')+n*86400000).toISOString().slice(0,10);
@@ -11,7 +12,7 @@ export function reportSelection(filters,now=Date.now()) {
   const group=reportGroups.find(g=>g.id===filters.group);
   if(!group)throw invalid('Onbekende treingroep.');
   const station=filters.station || group.stations[0],source=filters.source || defaultReportSource(group,station),days=Number(filters.days || 30);
-  if(!group.stations.includes(station)||!reportSources(group).includes(source)||![30,60,90].includes(days))throw invalid('Ongeldige selectie.');
+  if(!group.stations.includes(station)||!reportSources(group,station).includes(source)||![30,60,90].includes(days))throw invalid('Ongeldige selectie.');
   const to=shift(day(now),-1),from=shift(to,1-days);
   return {group,station,source,days,from,to,dates:Array.from({length:days},(_,i)=>shift(to,-i))};
 }
@@ -83,6 +84,7 @@ export function buildTrainReport(selection,rows) {
 export async function readTrainReport(q,filters,now=Date.now()) {
   const selection=reportSelection(filters,now);
   if(selection.source==='Trafikverket')return buildTrainReport(selection,await readSwedishReportRows(q,selection,now));
+  if(selection.source==='Bane NOR')return buildTrainReport(selection,await readNarvikReportRows(q,selection));
   const numbers=[...new Set([...allReportNumbers(selection.group),...Object.keys(numberAliases(selection.group))])];
   const stations=[...new Set([...aliasesFor(selection.station),...(selection.group.id==='berlin-east'&&selection.station==='Berlin Hbf'?aliasesFor('Berlin Gesundbrunnen'):[])])];
   const args=[selection.from,selection.to];

@@ -10,7 +10,8 @@ for(const group of reportGroups){
   const jump=el('a',group.title+' · '+group.direction);jump.href='#'+section.id;overview.append(jump);
   const params=new URLSearchParams(location.search),prefix=group.id+'-';
   const station=picker('Meetstation',group.stations,group.stations.includes(params.get(prefix+'station'))?params.get(prefix+'station'):group.stations[0]);
-  const sources=reportSources(group),source=picker('Bron',sources,sources.includes(params.get(prefix+'source'))?params.get(prefix+'source'):defaultReportSource(group,station.select.value));
+  let sources=reportSources(group,station.select.value);
+  const source=picker('Bron',sources,sources.includes(params.get(prefix+'source'))?params.get(prefix+'source'):defaultReportSource(group,station.select.value));
   const days=picker('Aantal dagen',['30','60','90'],['30','60','90'].includes(params.get(prefix+'days'))?params.get(prefix+'days'):'30');
   for(const {select} of [station,source,days])select.setAttribute('aria-label',select.parentNode.firstChild.textContent+' · '+group.title+' · '+group.direction);
   const pickers=el('div',undefined,'pickers');pickers.append(station.field,source.field,days.field);head.append(pickers);
@@ -50,6 +51,10 @@ for(const group of reportGroups){
       if(preservePosition)window.scrollBy(0,head.getBoundingClientRect().top-anchorTop);
     }catch(error){if(request!==controller)return;status.className='status error';status.textContent=error.name==='AbortError'?'Laden duurde te lang. Wijzig een selectie om opnieuw te proberen.':'Gegevens konden niet worden geladen. Wijzig een selectie om opnieuw te proberen.';}finally{clearTimeout(timeout);if(request===controller)matrix.removeAttribute('aria-busy');}
   }
-  station.select.addEventListener('change',()=>{source.select.value=defaultReportSource(group,station.select.value);load(true);});
+  station.select.addEventListener('change',()=>{
+    sources=reportSources(group,station.select.value);
+    source.select.replaceChildren(...sources.map(value=>{const option=el('option',value);option.value=value;return option;}));
+    source.select.value=defaultReportSource(group,station.select.value);load(true);
+  });
   for(const {select} of [source,days])select.addEventListener('change',()=>load(true));load();
 }
