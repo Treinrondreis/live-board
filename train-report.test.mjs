@@ -4,10 +4,75 @@ import {DatabaseSync} from 'node:sqlite';
 import {initAnalytics,recordStopSummaries} from './train-analytics.mjs';
 import {reportSelection,readTrainReport,journeyReportRows} from './train-report.mjs';
 import {delayClass,reportNumbers,reportGroups} from './public/train-report-config.mjs';
+import {initSwedishRealizations,saveRealizations} from './swedish-realizations.mjs';
+import {swedishReportRows} from './swedish-train-report.mjs';
 
 const now=Date.parse('2026-11-07T11:00:00Z');
 function database(){const sqlite=new DatabaseSync(':memory:');sqlite.exec('CREATE TABLE journey_archive(train_number TEXT,service_date TEXT,state_json TEXT)');const q=async(sql,args=[])=>{const bound=[];return sqlite.prepare(sql.replace(/\$(\d+)/g,(_,n)=>{bound.push(args[+n-1]);return '?';})).all(...bound);};return{sqlite,q};}
 const event={date:'2026-11-06',number:'141',category:'ICE',source:'DB',station:'Berlin Hbf',mode:'arrival',planned:Date.parse('2026-11-06T12:00:00Z'),observedAt:Date.parse('2026-11-06T12:20:00Z'),delay:20,realtime:true,cancelled:false};
+
+test('Hannover directions use their own numbers and exact arrival/departure selection',async()=>{
+ const {sqlite,q}=database();await initAnalytics({sqlite});
+ const e={...event,station:'Hannover Hbf'};
+ await recordStopSummaries([{...e,number:'143',delay:12},{...e,number:'143',mode:'departure',delay:99},
+   {...e,number:'148',delay:88},{...e,number:'148',mode:'departure',delay:8},
+   {...e,number:'142',mode:'departure',delay:90,source:'NDOV'},
+   {...e,number:'149',realtime:false,delay:0}]);
+ const east=await readTrainReport(q,{group:'hannover-east'},now),west=await readTrainReport(q,{group:'hannover-west'},now);
+ assert.deepEqual(east.columns,[['143'],['149']]);assert.equal(east.rows[0].cells[0].delay,12);
+ assert.equal(east.rows[0].cells[0].eventMode,'arrival');assert.equal(east.rows[0].cells[1].status,'unknown');
+ assert.deepEqual(west.columns,[['148'],['142']]);assert.equal(west.rows[0].cells[0].delay,8);
+ assert.equal(west.rows[0].cells[0].eventMode,'departure');assert.equal(west.rows[0].cells[1].status,'unknown');
+ assert.equal(reportSelection({group:'hannover-west',station:'Amsterdam Centraal'}).source,'NDOV');
+ sqlite.close();
+});
+
+test('temporary Hannover numbers are retained, independently measured and aligned across period boundaries',async()=>{
+ const {sqlite,q}=database();await initAnalytics({sqlite});
+ const date='2027-02-06',planned=Date.parse(date+'T12:00:00Z');
+ await recordStopSummaries([{...event,date,planned,observedAt:planned+60000,number:'153',station:'Hannover Hbf',delay:7},
+   {...event,date,planned,observedAt:planned+60000,number:'13440',station:'Hannover Hbf',mode:'departure',delay:16}]);
+ const instant=Date.parse('2027-02-07T12:00:00Z');
+ let r=await readTrainReport(q,{group:'hannover-east'},instant);
+ assert.deepEqual(r.columns.map(c=>c[0]),['153','143','155','147','149','241']);
+ assert.equal(r.rows[0].cells[0].delay,7);assert.equal(r.rows[0].cells[2].status,'unknown');
+ assert.equal(r.rows[1].cells[0].status,'not-applicable');assert.equal(r.rows[1].cells[1].number,'143');
+ assert.equal(r.rows[1].cells[1].status,'unknown');
+ r=await readTrainReport(q,{group:'hannover-west'},instant);
+ assert.equal(r.rows[0].cells[0].number,'13440');assert.equal(r.rows[0].cells[0].delay,16);
+ assert.equal(r.rows[0].cells[0].eventMode,'departure');
+ for(const [id,base,temporary] of [['hannover-east',['143','149'],['153','143','155','147','149','241']],['hannover-west',['148','142'],['13440','148','156','154','142','13442']]]){
+   const g=reportGroups.find(g=>g.id===id);
+   for(const date of ['2027-02-06','2027-05-13'])assert.deepEqual(reportNumbers(g,date),temporary);
+   for(const date of ['2027-02-05','2027-05-14'])assert.deepEqual(reportNumbers(g,date),base);
+ }
+ sqlite.close();
+});
+
+test('Swedish report reads actual events from its own archive, with separate portions, cancellation and local dates',async()=>{
+ const {sqlite,q}=database();await initSwedishRealizations({sqlite});
+ const planned=Date.parse('2026-11-05T23:30:00Z'),actual=planned+20*60000;
+ const base={event_id:'example-north',train_number:'94',station_code:'EXAMPLE',station_name:'Boden C',event_mode:'arrival',
+   planned_at:planned,actual_at:actual,cancelled:0,service_date:'2026-11-05',source_modified_at:actual,collected_at:actual};
+ await saveRealizations([base,{...base,event_id:'example-departure',event_mode:'departure',actual_at:planned+99*60000},
+   {...base,event_id:'example-portion',train_number:'3995',actual_at:planned+3*60000},
+   {...base,event_id:'example-cancelled',train_number:'98',actual_at:null,cancelled:1},
+   {...base,event_id:'example-south',train_number:'93',station_name:'Stockholm C',actual_at:planned+6*60000}],now);
+ let r=await readTrainReport(q,{group:'sweden-north'},now);
+ assert.equal(r.source,'Trafikverket');assert.equal(r.rows[0].date,'2026-11-06');
+ assert.equal(r.rows[0].cells[0].delay,20);assert.equal(r.rows[0].cells[0].kind,'actual');
+ assert.equal(r.rows[0].cells[1].status,'cancelled');assert.equal(r.rows[0].cells[2].delay,3);
+ assert.equal(r.rows[1].cells[0].status,'unknown');
+ r=await readTrainReport(q,{group:'sweden-south'},now);assert.equal(r.rows[0].cells[0].delay,6);
+ assert.equal(r.rows[0].cells[1].status,'unknown');
+ r=await readTrainReport(q,{group:'sweden-north',station:'Narvik'},now);
+ assert.ok(r.rows.every(r=>r.cells.every(c=>c.status==='unknown')));
+ assert.throws(()=>reportSelection({group:'sweden-north',source:'DB'},now));
+ const selection=reportSelection({group:'sweden-north'},now);
+ assert.deepEqual(swedishReportRows([{...base,actual_at:null},{...base,actual_at:now+1},{...base,station_name:'Different station'},
+   {...base,train_number:'93'},{...base,event_mode:'estimate'}],selection,now),[]);
+ sqlite.close();
+});
 
 test('report uses full 30/60/90 completed local calendar days and rejects invalid filters',()=>{
   const s=reportSelection({group:'swiss',days:'90'},now);assert.equal(s.dates.length,90);assert.equal(s.to,'2026-11-06');assert.equal(s.from,'2026-08-09');

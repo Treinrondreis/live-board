@@ -1,4 +1,5 @@
-import {reportGroups,reportNumbers,aliasesFor,normalizeStation,defaultReportSource} from './public/train-report-config.mjs';
+import {reportGroups,reportNumbers,reportColumns,allReportNumbers,reportSources,aliasesFor,normalizeStation,defaultReportSource} from './public/train-report-config.mjs';
+import {readSwedishReportRows} from './swedish-train-report.mjs';
 
 const day = ms => new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Amsterdam',year:'numeric',month:'2-digit',day:'2-digit'}).format(ms);
 const shift = (date,n) => new Date(Date.parse(date+'T12:00:00Z')+n*86400000).toISOString().slice(0,10);
@@ -10,7 +11,7 @@ export function reportSelection(filters,now=Date.now()) {
   const group=reportGroups.find(g=>g.id===filters.group);
   if(!group)throw invalid('Onbekende treingroep.');
   const station=filters.station || group.stations[0],source=filters.source || defaultReportSource(group,station),days=Number(filters.days || 30);
-  if(!group.stations.includes(station)||!['DB','NDOV'].includes(source)||![30,60,90].includes(days))throw invalid('Ongeldige selectie.');
+  if(!group.stations.includes(station)||!reportSources(group).includes(source)||![30,60,90].includes(days))throw invalid('Ongeldige selectie.');
   const to=shift(day(now),-1),from=shift(to,1-days);
   return {group,station,source,days,from,to,dates:Array.from({length:days},(_,i)=>shift(to,-i))};
 }
@@ -42,7 +43,7 @@ export function journeyReportRows(journeys,selection){
 // Prefer a usable arrival; a departure fallback remains explicitly identified.
 export function buildTrainReport(selection,rows) {
   const {group,station,dates}=selection,primary=new Set(aliasesFor(station)),fallback=group.id==='berlin-east'&&station==='Berlin Hbf'?new Set(aliasesFor('Berlin Gesundbrunnen')):new Set();
-  const sources=selection.source==='NDOV'?['NDOV','NDOV_RIT']:['DB'];
+  const sources=selection.source==='NDOV'?['NDOV','NDOV_RIT']:[selection.source];
   const candidates=new Map(),aliases=numberAliases(group);
   for(const row of rows){
     if(!sources.includes(row.source)||!['arrival','departure'].includes(row.event_mode)||!dates.includes(row.event_date)||!(group.categories||['ICE','NJ','IC','EC']).includes(String(row.category).toUpperCase()))continue;
@@ -61,8 +62,12 @@ export function buildTrainReport(selection,rows) {
     const old=candidates.get(key);
     if(!old||candidate.rank>old.rank||candidate.rank===old.rank&&Number(row.last_seen)>Number(old.row.last_seen))candidates.set(key,candidate);
   }
-  return {...Object.fromEntries(['station','source','days','from','to'].map(k=>[k,selection[k]])),group:group.id,rows:dates.map(date=>({date,cells:reportNumbers(group,date).map(number=>{
+  const observed=[...candidates.values()].filter(c=>c.latest.cancelled||c.measured?.realtime).map(c=>c.row.train_number);
+  const columns=reportColumns(group,dates,observed);
+  return {...Object.fromEntries(['station','source','days','from','to'].map(k=>[k,selection[k]])),group:group.id,columns,rows:dates.map(date=>({date,cells:columns.map((column,i)=>{
+    const active=reportNumbers(group,date),number=group.season?column[0]:active[i];
     const chosen=candidates.get(date+'|'+number);
+    if(group.season&&!active.includes(number)&&!chosen)return {number,status:'not-applicable'};
     if(!chosen)return {number,status:'unknown'};
     const {row,latest,measured}=chosen;
     const common={number,eventMode:row.event_mode,station:latest.station,source:row.source,observedAt:Number(row.last_seen),planned:latest.planned};
@@ -74,7 +79,8 @@ export function buildTrainReport(selection,rows) {
 
 export async function readTrainReport(q,filters,now=Date.now()) {
   const selection=reportSelection(filters,now);
-  const numbers=[...new Set([...selection.group.trains,...Object.keys(numberAliases(selection.group)),...(selection.group.id==='swiss'?['1074','1072']:[])])];
+  if(selection.source==='Trafikverket')return buildTrainReport(selection,await readSwedishReportRows(q,selection,now));
+  const numbers=[...new Set([...allReportNumbers(selection.group),...Object.keys(numberAliases(selection.group))])];
   const stations=[...new Set([...aliasesFor(selection.station),...(selection.group.id==='berlin-east'&&selection.station==='Berlin Hbf'?aliasesFor('Berlin Gesundbrunnen'):[])])];
   const args=[selection.from,selection.to];
   const placeholders=values=>values.map(v=>{args.push(v);return '$'+args.length}).join(',');

@@ -1,4 +1,4 @@
-import {reportGroups,reportNumbers,delayClass,defaultReportSource} from './train-report-config.mjs';
+import {reportGroups,reportColumns,delayClass,defaultReportSource,reportSources} from './train-report-config.mjs';
 const root=document.getElementById('reports'),overview=document.getElementById('rapport-overzicht');
 const dateFormat=new Intl.DateTimeFormat('nl-NL',{timeZone:'Europe/Amsterdam',weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'});
 const timeFormat=new Intl.DateTimeFormat('nl-NL',{timeZone:'Europe/Amsterdam',dateStyle:'short',timeStyle:'short'});
@@ -10,7 +10,7 @@ for(const group of reportGroups){
   const jump=el('a',group.title+' · '+group.direction);jump.href='#'+section.id;overview.append(jump);
   const params=new URLSearchParams(location.search),prefix=group.id+'-';
   const station=picker('Meetstation',group.stations,group.stations.includes(params.get(prefix+'station'))?params.get(prefix+'station'):group.stations[0]);
-  const source=picker('Bron',['DB','NDOV'],['DB','NDOV'].includes(params.get(prefix+'source'))?params.get(prefix+'source'):defaultReportSource(group,station.select.value));
+  const sources=reportSources(group),source=picker('Bron',sources,sources.includes(params.get(prefix+'source'))?params.get(prefix+'source'):defaultReportSource(group,station.select.value));
   const days=picker('Aantal dagen',['30','60','90'],['30','60','90'].includes(params.get(prefix+'days'))?params.get(prefix+'days'):'30');
   for(const {select} of [station,source,days])select.setAttribute('aria-label',select.parentNode.firstChild.textContent+' · '+group.title+' · '+group.direction);
   const pickers=el('div',undefined,'pickers');pickers.append(station.field,source.field,days.field);head.append(pickers);
@@ -34,19 +34,19 @@ for(const group of reportGroups){
     try{
       const response=await fetch('/api/treinrapport?'+query,{signal:request.signal});if(!response.ok)throw Error('Gegevens konden niet worden geladen.');const data=await response.json();if(request!==controller)return;
       const table=el('table'),caption=el('caption',group.direction+' · '+data.station+' · '+data.source);caption.hidden=true;table.append(caption);
-      const thead=el('thead'),hr=el('tr');hr.append(el('th','Datum'));const numbers=data.rows.map(r=>reportNumbers(group,r.date));
-      for(let i=0;i<group.trains.length;i++){const ns=[...new Set(numbers.map(n=>n[i]))];hr.append(el('th',(group.category||'ICE')+' '+ns.join(' / ')));}for(const th of hr.children)th.scope='col';thead.append(hr);table.append(thead);
+      const thead=el('thead'),hr=el('tr');hr.append(el('th','Datum'));const columns=data.columns||reportColumns(group,data.rows.map(r=>r.date));
+      for(const ns of columns)hr.append(el('th',(group.category||'ICE')+' '+ns.join(' / ')));for(const th of hr.children)th.scope='col';thead.append(hr);table.append(thead);
       const tbody=el('tbody');for(const row of data.rows){const tr=el('tr'),date=el('th',dateFormat.format(new Date(row.date+'T12:00:00Z')));date.scope='row';tr.append(date);
         for(const cell of row.cells){const td=el('td'),text=cell.status==='cancelled'?'✕':cell.status==='not-applicable'?'−':cell.status!=='measured'?'?':(cell.delay>=0?'+':'')+cell.delay;
           const value=el('button',text,'value '+(cell.status==='cancelled'?'cancel':cell.status==='measured'?delayClass(cell.delay):''));value.type='button';
           const info=`${row.date} · ${group.category||'ICE'} ${cell.number} · ${cell.station||data.station} · ${cell.eventMode==='departure'?'vertrek':'aankomst'} · ${cell.source||data.source}: ${cell.status==='cancelled'?'opgeheven bij deze halte':cell.status==='measured'?cell.delay+' minuten, '+(cell.kind==='actual'?'bevestigde realisatie':'bronverwachting'):cell.status==='not-applicable'?'niet van toepassing':'geen meting'}${cell.observedAt?' · laatst gemeten '+timeFormat.format(cell.observedAt):''}`;
           value.title=info;value.setAttribute('aria-label',info);value.addEventListener('click',()=>{detail.textContent=info;detail.hidden=false;});td.append(value);if(cell.eventMode==='departure')td.append(el('span','V','fallback'));
           if(group.id==='berlin-east'&&data.station==='Berlin Hbf'&&cell.station&&/gesundbrunnen/i.test(cell.station))td.append(el('span','G','fallback'));
-          if(group.id==='swiss'&&new Set(numbers.map(n=>n[row.cells.indexOf(cell)])).size>1)td.append(el('small',' '+cell.number));tr.append(td);
+          if(columns[row.cells.indexOf(cell)].length>1)td.append(el('small',' '+cell.number));tr.append(td);
         }tbody.append(tr);
       }table.append(tbody);const preservePosition=save&&Math.abs(window.scrollY-initialScroll)<2;
       matrix.replaceChildren(table);matrix.style.visibility='';matrix.inert=false;matrix.scrollLeft=horizontalScroll;
-      const count=data.rows.flatMap(r=>r.cells).filter(c=>c.status!=='unknown').length;status.textContent=`${data.days} dagen · ${data.from} t/m ${data.to} · ${data.source} · ${count} meetpunten${count===0?' — geen metingen voor deze bron/stationcombinatie. Probeer de andere bron.':''}`;
+      const count=data.rows.flatMap(r=>r.cells).filter(c=>['measured','cancelled'].includes(c.status)).length;status.textContent=`${data.days} dagen · ${data.from} t/m ${data.to} · ${data.source} · ${count} meetpunten${count===0?' — geen opgeslagen metingen voor deze bron/stationcombinatie.'+(sources.length>1?' Probeer de andere bron.':''):''}`;
       if(preservePosition)window.scrollBy(0,head.getBoundingClientRect().top-anchorTop);
     }catch(error){if(request!==controller)return;status.className='status error';status.textContent=error.name==='AbortError'?'Laden duurde te lang. Wijzig een selectie om opnieuw te proberen.':'Gegevens konden niet worden geladen. Wijzig een selectie om opnieuw te proberen.';}finally{clearTimeout(timeout);if(request===controller)matrix.removeAttribute('aria-busy');}
   }
