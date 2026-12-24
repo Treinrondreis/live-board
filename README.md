@@ -38,6 +38,21 @@ Onbewerkte brondata wordt niet meer opgeslagen. Railway-variabelen: `SUMMARY_WAT
 `JOURNEY_WATCHLIST=off` zetten de volglijst uit; `DB_POOL_MAX` (standaard 10) is het aantal databaseverbindingen;
 `SUMMARY_CLEANUP=report|delete` is de eenmalige opruiming van oude samenvattingen.
 
+### Treinrapport Hannover en Zweden
+
+`/treinrapport` heeft aparte richtingen voor Hannover en Stockholm–Boden–Narvik/Luleå.
+Hannover gebruikt bestaande DB/NDOV-metingen, inclusief aankomst in Hannover en vertrek richting Nederland.
+De tijdelijke reeks van 6 februari t/m 13 mei 2027 staat in `public/train-report-config.mjs`;
+alle nummers worden ook door de volglijst bewaard. Bronnummers 13440/13442 zijn geen stilzwijgende aliassen.
+Periode: [DB, update dienstregeling 2027](https://www1.deutschebahn.com/de/presse/presse-regional/pr-hamburg-de/aktuell/presseinformationen-regional/Update-Fahrplan-2027-14109180).
+De tijdelijke nummers zijn gecontroleerd in de internationale ÖBB-dienstregeling op 24 december 2026.
+
+De Zweedse tabellen lezen alleen de bestaande, geïndexeerde `swedish_train_realizations` (90 dagen).
+93/94, 98/99 en de Luleå-delen 3992/3995 blijven afzonderlijk. Dit veroorzaakt geen extra bronverzoeken.
+Alleen bevestigde realisaties of expliciete uitval tellen; ontbrekende metingen blijven `?`.
+Voor Narvik bevat deze Zweedse bron nog geen opgeslagen metingen. Datum betekent steeds de lokale geplande meetdatum,
+ook wanneer de nachttrein de vorige avond vertrok. Deze wijziging schrijft niet naar Sanity.
+
 ## Schermwissel
 
 - 10 seconden internationaal / DB

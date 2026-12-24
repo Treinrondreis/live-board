@@ -6,7 +6,7 @@
 // velden category, number, station, origin, destination.
 // Aanpassen? Pas de lijsten hieronder aan; de tests in watchlist.test.mjs
 // laten zien welke voorbeeldtreinen wel en niet bewaard worden.
-import {reportGroups} from './public/train-report-config.mjs';
+import {reportGroups,allReportNumbers,reportSources} from './public/train-report-config.mjs';
 
 export function norm(value) {
   return String(value || '').replace(/[øØ]/g, 'o').replace(/[æÆ]/g, 'ae').replace(/ß/g, 'ss').normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -59,7 +59,7 @@ const CORRIDORS = [
 ];
 
 // Treinnummers die de bestaande treinrapporten nodig hebben.
-const REPORT_NUMBERS = new Set([...reportGroups.flatMap(g => g.trains), '420', '421', '490', '40421', '40490', '1074', '1072'].map(digits));
+const REPORT_NUMBERS = new Set([...reportGroups.filter(g=>reportSources(g).includes('DB')).flatMap(allReportNumbers), '420', '421', '490', '40421', '40490'].map(digits));
 
 export function createWatchlist({extraNumbers = () => []} = {}) {
   function reason(e) {

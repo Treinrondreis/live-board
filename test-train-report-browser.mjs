@@ -13,7 +13,7 @@ try{
       const filters=Object.fromEntries(u.searchParams);requests.push(filters);
       const selection=reportSelection(filters,Date.parse('2026-11-07T11:00:00Z'));
       const data=buildTrainReport(selection,[]);
-      data.rows[0].cells=data.rows[0].cells.map((c,i)=>({...c,status:'measured',delay:[15,30,59,60,0,8,16][i],station:selection.station,source:selection.source,observedAt:Date.parse('2026-11-06T14:00:00Z'),kind:'expected'}));
+      data.rows[0].cells=data.rows[0].cells.map((c,i)=>({...c,status:'measured',delay:[15,30,59,60,0,8,16][i],station:selection.station,source:selection.source,eventMode:selection.group.eventModes?.[selection.station]||'arrival',observedAt:Date.parse('2026-11-06T14:00:00Z'),kind:selection.source==='Trafikverket'?'actual':'expected'}));
       data.rows[1].cells[0]={number:data.rows[1].cells[0].number,status:'cancelled'};
       if(filters.group==='frankfurt-east')data.rows[0].cells[1].eventMode='departure';
       if(filters.group==='swiss')await new Promise(resolve=>setTimeout(resolve,80));
@@ -24,8 +24,21 @@ try{
   });
   await page.goto('https://report.test/treinrapport');
   await page.locator('section').last().locator('table').waitFor();
-  assert.equal(await page.locator('section').count(),9);
-  assert.equal(await page.locator('section').nth(2).locator('tbody tr').first().locator('td').nth(1).locator('.fallback').textContent(),'V');
+  assert.equal(await page.locator('section').count(),13);
+  assert.equal(await page.locator('#rapport-frankfurt-east').locator('tbody tr').first().locator('td').nth(1).locator('.fallback').textContent(),'V');
+  const hannover=page.locator('#rapport-hannover-east'),hannoverReturn=page.locator('#rapport-hannover-west');
+  assert.match(await hannover.locator('thead').textContent(),/ICE 143.*ICE 149/);
+  assert.equal(await hannover.getByRole('combobox',{name:/^Meetstation/}).inputValue(),'Hannover Hbf');
+  assert.equal(await hannover.getByRole('combobox',{name:/^Bron/}).inputValue(),'DB');
+  assert.match(await hannoverReturn.locator('thead').textContent(),/ICE 148.*ICE 142/);
+  assert.equal(await hannoverReturn.locator('tbody tr').first().locator('.fallback').first().textContent(),'V');
+  const sweden=page.locator('#rapport-sweden-north');
+  assert.match(await sweden.locator('thead').textContent(),/Trein 94.*Trein 98.*Trein 3995/);
+  assert.equal(await sweden.getByRole('combobox',{name:/^Bron/}).inputValue(),'Trafikverket');
+  await sweden.getByRole('combobox',{name:/^Meetstation/}).selectOption('Narvik');
+  await sweden.locator('.matrix:not([aria-busy])').waitFor();
+  assert.equal(requests.at(-1).station,'Narvik');
+  assert.match(await page.locator('#rapport-sweden-south thead').textContent(),/Trein 93.*Trein 99.*Trein 3992/);
   const first=page.locator('section').first();
   assert.equal(await first.locator('tbody tr').count(),30);
   assert.equal(await first.locator('tbody tr').first().locator('.good').textContent(),'+15');
@@ -46,13 +59,13 @@ try{
   await page.waitForURL(/station=Hengelo/);
   assert.equal(await first.getByRole('combobox',{name:/^Bron/}).inputValue(),'NDOV');
   await first.locator('.value').first().click();assert.match(await first.locator('.detail').textContent(),/Hengelo/);
-  const prague=page.locator('section').nth(6);
+  const prague=page.locator('#rapport-prague-east');
   assert.match(await prague.locator('thead').textContent(),/RJ 177.*RJ 385/);
   assert.match(await prague.locator('.foot').first().textContent(),/Vertrekmetingen bij Dresden Hbf/);
   await prague.getByRole('combobox',{name:/^Meetstation/}).selectOption('Praha hl.n.');
   await prague.locator('.matrix:not([aria-busy])').waitFor();
   assert.match(await prague.locator('.foot').first().textContent(),/Aankomstmetingen bij Praha hl.n./);
-  const returnTrip=page.locator('section').nth(7);
+  const returnTrip=page.locator('#rapport-prague-west');
   assert.match(await returnTrip.locator('thead').textContent(),/RJ 384.*RJ 178.*RJ 382/);
   for(const station of ['Praha hl.n.','Praha-Holešovice']){
     await returnTrip.getByRole('combobox',{name:/^Meetstation/}).selectOption(station);
@@ -61,13 +74,13 @@ try{
     assert.equal(requests.at(-1).station,station);
   }
   const overview=page.getByRole('navigation',{name:'Direct naar een tabel'});
-  assert.equal(await overview.getByRole('link').count(),9);
+  assert.equal(await overview.getByRole('link').count(),13);
   await overview.getByRole('link',{name:'Railjet Praag – Hamburg (– Kopenhagen) · Richting Hamburg',exact:true}).click();
   assert.equal(new URL(page.url()).hash,'#rapport-prague-west');
   assert.ok(Math.abs(await returnTrip.evaluate(e=>e.getBoundingClientRect().top)-16)<3);
   await returnTrip.getByRole('link',{name:'↑ Naar overzicht',exact:true}).click();
   assert.equal(new URL(page.url()).hash,'#rapport-overzicht');
-  const single=page.locator('section').nth(4);const width=await single.locator('table').evaluate(el=>el.getBoundingClientRect().width);assert.ok(width<320);
+  const single=page.locator('#rapport-nightjet-east');const width=await single.locator('table').evaluate(el=>el.getBoundingClientRect().width);assert.ok(width<320);
   const last=page.locator('section').last(),anchor=last.locator('.section-head');
   await anchor.evaluate(el=>el.scrollIntoView({block:'start'}));
   for(const [name,value] of [[/^Meetstation/,'Düsseldorf Hbf'],[/^Bron/,'NDOV'],[/^Aantal dagen/,'90'],[/^Aantal dagen/,'60'],[/^Aantal dagen/,'30']]){
