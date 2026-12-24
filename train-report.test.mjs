@@ -74,6 +74,24 @@ test('Swedish report reads actual events from its own archive, with separate por
  sqlite.close();
 });
 
+test('historical extra Hannover trains keep missing measurements unknown outside the verified temporary calendar',async()=>{
+ const {sqlite,q}=database();await initAnalytics({sqlite});
+ await recordStopSummaries([{...event,number:'243',station:'Hannover Hbf',delay:9},
+   {...event,number:'241',station:'Hannover Hbf',delay:7}]);
+ const r=await readTrainReport(q,{group:'hannover-east'},now);
+ for(const number of ['241','243']){
+   const i=r.columns.findIndex(c=>c[0]===number);assert.ok(i>=0);
+   assert.equal(r.rows[0].cells[i].status,'measured');
+   assert.equal(r.rows[1].cells[i].status,'unknown');
+ }
+ const date='2027-12-10',planned=Date.parse(date+'T12:00:00Z');
+ await recordStopSummaries([{...event,date,planned,observedAt:planned+60000,number:'241',station:'Hannover Hbf',delay:3}]);
+ const future=await readTrainReport(q,{group:'hannover-east'},Date.parse('2027-12-13T12:00:00Z'));
+ const column=future.columns.findIndex(c=>c[0]==='241');
+ assert.equal(future.rows.find(r=>r.date==='2027-12-12').cells[column].status,'unknown');
+ sqlite.close();
+});
+
 test('report uses full 30/60/90 completed local calendar days and rejects invalid filters',()=>{
   const s=reportSelection({group:'swiss',days:'90'},now);assert.equal(s.dates.length,90);assert.equal(s.to,'2026-11-06');assert.equal(s.from,'2026-08-09');
   assert.equal(reportSelection({group:'swiss'},Date.parse('2026-11-06T23:30:00Z')).to,'2026-11-06');
