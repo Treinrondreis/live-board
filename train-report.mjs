@@ -67,7 +67,10 @@ export function buildTrainReport(selection,rows) {
   return {...Object.fromEntries(['station','source','days','from','to'].map(k=>[k,selection[k]])),group:group.id,columns,rows:dates.map(date=>({date,cells:columns.map((column,i)=>{
     const active=reportNumbers(group,date),number=group.season?column[0]:active[i];
     const chosen=candidates.get(date+'|'+number);
-    if(group.season&&!active.includes(number)&&!chosen)return {number,status:'not-applicable'};
+    // The verified temporary pattern describes the 2027 timetable only. An
+    // observed older extra number is not evidence that it skipped other days.
+    const calendar=group.season;
+    if(calendar?.trains.includes(number)&&date>=calendar.calendarFrom&&date<=calendar.calendarTo&&!active.includes(number)&&!chosen)return {number,status:'not-applicable'};
     if(!chosen)return {number,status:'unknown'};
     const {row,latest,measured}=chosen;
     const common={number,eventMode:row.event_mode,station:latest.station,source:row.source,observedAt:Number(row.last_seen),planned:latest.planned};
